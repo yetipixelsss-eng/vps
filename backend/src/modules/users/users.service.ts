@@ -1,0 +1,240 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import * as bcrypt from 'bcryptjs';
+import { RoleCode } from '../../common/constants/roles.enum';
+import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
+import { AuditService } from '../../core/audit/audit.service';
+import { DatabaseService } from '../../core/database/database.service';
+import {
+  CreateInternalUserDto,
+  UpdateUserRoleDto,
+  UpdateUserStatusDto,
+} from './dto/users.dto';
+
+@Injectable()
+export class UsersService {
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly config: ConfigService,
+    private readonly audit: AuditService,
+  ) {}
+
+  async listRoles() {
+    const res = await this.db.query(
+      'SELECT id, code, name, description, permissions, is_internal FROM roles ORDER BY is_internal DESC, name ASC',
+    );
+    return res.rows;
+  }
+
+  async listUsers(page = 1, limit = 20) {
+    const offset = (page - 1) * limit;
+    const [itemsRes, countRes] = await Promise.all([
+      this.db.query(
+        `SELECT u.id, u.full_name, u.email, u.phone, u.email_verified,
+                u.is_active, u.is_approved, u.two_factor_enabled, u.last_login_at, u.created_at,
+                r.code AS role, r.name AS role_name,
+                c.id AS company_id, c.company_name, c.company_type
+         FROM users u
+         JOIN roles r ON r.id = u.role_id
+         LEFT JOIN companies c ON c.id = u.company_id
+         ORDER BY u.created_at DESC
+         LIMIT $1 OFFSET $2`,
+        [limit, offset],
+      ),
+      this.db.query<{ total: string }>('SELECT COUNT(*) AS total FROM users'),
+    ]);
+
+    return {
+      items: itemsRes.rows,
+      total: Number(countRes.rows[0].total),
+      page,
+      limit,
+    };
+  }
+
+  async createUser(
+    dto: CreateInternalUserDto,
+    actor: AuthenticatedUser,
+    ipAddress?: string,
+  ) {
+    if (
+      dto.role === RoleCode.SUPER_ADMIN &&
+      actor.role !== RoleCode.SUPER_ADMIN
+    ) {
+      throw new ForbiddenException('Only Super Administrator can create a Super Admin');
+    }
+
+    const email = dto.email.trim().toLowerCase();
+    const exists = await this.db.query('SELECT id FROM users WHERE email = $1', [email]);
+    if ((exists.rowCount ?? 0) > 0) {
+      throw new ConflictException('Email is already registered');
+    }
+
+    const roleRes = await this.db.query<{ id: string }>(
+      'SELECT id FROM roles WHERE code = $1 LIMIT 1',
+      [dto.role],
+    );
+    if (roleRes.rowCount === 0) {
+      throw new BadRequestException(`Unknown role: ${dto.role}`);
+    }
+
+    let companyId = dto.companyId ?? null;
+    if (!companyId && dto.role !== RoleCode.BUYER && dto.role !== RoleCode.SUPPLIER) {
+      const internal = await this.db.query<{ id: string }>(
+        `SELECT id FROM companies WHERE company_type = 'INTERNAL' ORDER BY created_at ASC LIMIT 1`,
+      );
+      companyId = internal.rows[0]?.id ?? null;
+    }
+
+    const rounds = Number(this.config.get('BCRYPT_ROUNDS', 10));
+    const passwordHash = await bcrypt.hash(dto.password, rounds);
+
+    const created = await this.db.query(
+      `INSERT INTO users (
+        role_id, company_id, full_name, email, phone, password_hash,
+        email_verified, is_active, is_approved, terms_accepted_at, privacy_accepted_at
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, true, true, true, NOW(), NOW())
+      RETURNING id, full_name, email, phone, company_id, is_active, is_approved, created_at`,
+      [
+        roleRes.rows[0].id,
+        companyId,
+        dto.fullName.trim(),
+        email,
+        dto.phone ?? null,
+        passwordHash,
+      ],
+    );
+
+    await this.audit.log({
+      actorUserId: actor.id,
+      actorRole: actor.role,
+      action: 'USER_CREATED',
+      entityType: 'user',
+      entityId: created.rows[0].id,
+      metadata: { role: dto.role, email },
+      ipAddress,
+    });
+
+    return { ...created.rows[0], role: dto.role };
+  }
+
+  async updateRole(
+    targetUserId: string,
+    dto: UpdateUserRoleDto,
+    actor: AuthenticatedUser,
+    ipAddress?: string,
+  ) {
+    if (
+      dto.role === RoleCode.SUPER_ADMIN &&
+      actor.role !== RoleCode.SUPER_ADMIN
+    ) {
+      throw new ForbiddenException('Only Super Administrator can assign Super Admin role');
+    }
+
+    const roleRes = await this.db.query<{ id: string }>(
+      'SELECT id FROM roles WHERE code = $1 LIMIT 1',
+      [dto.role],
+    );
+    if (roleRes.rowCount === 0) {
+      throw new BadRequestException(`Unknown role: ${dto.role}`);
+    }
+
+    const updated = await this.db.query(
+      `UPDATE users SET role_id = $1, updated_at = NOW()
+       WHERE id = $2
+       RETURNING id, email, full_name`,
+      [roleRes.rows[0].id, targetUserId],
+    );
+    if (updated.rowCount === 0) {
+      throw new NotFoundException('User not found');
+    }
+
+    await this.audit.log({
+      actorUserId: actor.id,
+      actorRole: actor.role,
+      action: 'USER_ROLE_UPDATED',
+      entityType: 'user',
+      entityId: targetUserId,
+      metadata: { newRole: dto.role },
+      ipAddress,
+    });
+
+    return { ...updated.rows[0], role: dto.role };
+  }
+
+  async updateStatus(
+    targetUserId: string,
+    dto: UpdateUserStatusDto,
+    actor: AuthenticatedUser,
+    ipAddress?: string,
+  ) {
+    if (dto.isActive === undefined && dto.isApproved === undefined) {
+      throw new BadRequestException('Provide isActive or isApproved to update');
+    }
+    if (targetUserId === actor.id && dto.isActive === false) {
+      throw new BadRequestException('You cannot deactivate your own active session');
+    }
+
+    const updated = await this.db.query(
+      `UPDATE users
+       SET is_active = COALESCE($1, is_active),
+           is_approved = COALESCE($2, is_approved),
+           updated_at = NOW()
+       WHERE id = $3
+       RETURNING id, email, full_name, is_active, is_approved`,
+      [dto.isActive ?? null, dto.isApproved ?? null, targetUserId],
+    );
+    if (updated.rowCount === 0) {
+      throw new NotFoundException('User not found');
+    }
+
+    if (dto.isActive === false) {
+      await this.db.query('UPDATE user_sessions SET revoked_at = NOW() WHERE user_id = $1', [
+        targetUserId,
+      ]);
+    }
+
+    await this.audit.log({
+      actorUserId: actor.id,
+      actorRole: actor.role,
+      action: 'USER_STATUS_UPDATED',
+      entityType: 'user',
+      entityId: targetUserId,
+      metadata: { isActive: dto.isActive, isApproved: dto.isApproved },
+      ipAddress,
+    });
+
+    return updated.rows[0];
+  }
+
+  async listAuditLogs(page = 1, limit = 25) {
+    const offset = (page - 1) * limit;
+    const [itemsRes, countRes] = await Promise.all([
+      this.db.query(
+        `SELECT a.id, a.action, a.entity_type, a.entity_id, a.actor_role,
+                a.metadata, a.ip_address, a.created_at,
+                u.email AS actor_email, u.full_name AS actor_name
+         FROM activity_logs a
+         LEFT JOIN users u ON u.id = a.actor_user_id
+         ORDER BY a.created_at DESC
+         LIMIT $1 OFFSET $2`,
+        [limit, offset],
+      ),
+      this.db.query<{ total: string }>('SELECT COUNT(*) AS total FROM activity_logs'),
+    ]);
+
+    return {
+      items: itemsRes.rows,
+      total: Number(countRes.rows[0].total),
+      page,
+      limit,
+    };
+  }
+}
