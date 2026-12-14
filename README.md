@@ -9,7 +9,8 @@
 [![Stack](https://img.shields.io/badge/Stack-Next.js%20%7C%20NestJS%20%7C%20PostgreSQL-0F172A?style=flat-square)](#tech-stack--benchmarks)
 [![Scope](https://img.shields.io/badge/Scope-6%20Core%20Modules%20%7C%209%20Roles-1E3A8A?style=flat-square)](#platform-modules--roadmap)
 [![Workflow](https://img.shields.io/badge/Model-B2B%20RFQ%20%E2%86%92%20Quote%20%E2%86%92%20Order-065F46?style=flat-square)](#core-commercial-workflow)
-[![Plan](https://img.shields.io/badge/Docs-Full%20Project%20Plan-4338CA?style=flat-square)](./PROJECT_PLAN.md)
+[![Plan](https://img.shields.io/badge/Docs-Full%20Project%20Plan-4338CA?style=flat-square)](./docs/project-plan.md)
+[![Documentation](https://img.shields.io/badge/Docs-Documentation%20Index-0F766E?style=flat-square)](./docs/README.md)
 
 </div>
 
@@ -88,5 +89,6 @@
 
 ## Project Documentation & Acceptance
 
-- **Full Engineering & Delivery Plan:** See [PROJECT_PLAN.md](./PROJECT_PLAN.md) for the complete 23-entity ERD, RFQ/Quotation/Order state diagrams, RBAC confidentiality diagram, CMS/SEO/Legal workflows, phased roadmap, 22 deliverables, MVP exclusions, and all 20 acceptance criteria (`AC-01`–`AC-20`).
+- **Documentation Index:** Start with the [documentation guide](./docs/README.md) for the documentation map and repository layout.
+- **Full Engineering & Delivery Plan:** See [project-plan.md](./docs/project-plan.md) for the complete 23-entity ERD, RFQ/Quotation/Order state diagrams, RBAC confidentiality diagram, CMS/SEO/Legal workflows, phased roadmap, 22 deliverables, MVP exclusions, and all 20 acceptance criteria (`AC-01`–`AC-20`).
 - **Definition of Done:** End-to-end buyer journey (`Catalogue → RFQ → PDF Quotation → Line-Item Approval → Controlled Order → Milestone Tracking`) verified across desktop/mobile with strict supplier confidentiality enforced.
