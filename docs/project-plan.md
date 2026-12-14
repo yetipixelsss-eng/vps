@@ -11,7 +11,7 @@ Variant Products Sourcing Inc. (VPS) requires a unified, international-facing B2
 
 ### Primary Commercial Conversion Flow
 
-[![Figure 1: Primary Commercial Conversion Flow](./docs/diagrams/01-commercial-conversion-flow.png)](./docs/diagrams/01-commercial-conversion-flow.png)  
+[![Figure 1: Primary Commercial Conversion Flow](./diagrams/01-commercial-conversion-flow.png)](./diagrams/01-commercial-conversion-flow.png)  
 *Figure 1: End-to-end B2B sourcing conversion flow from catalogue discovery through the VPS Commercial Control Gate to order confirmation.*
 
 ### Mandatory Business Rules
@@ -25,12 +25,12 @@ Variant Products Sourcing Inc. (VPS) requires a unified, international-facing B2
 
 ### 2.1 High-Level Platform Architecture
 
-[![Figure 2: High-Level Platform Architecture](./docs/diagrams/02-system-architecture.png)](./docs/diagrams/02-system-architecture.png)  
+[![Figure 2: High-Level Platform Architecture](./diagrams/02-system-architecture.png)](./diagrams/02-system-architecture.png)  
 *Figure 2: Unified NestJS backend and PostgreSQL database serving the public website, buyer portal, and internal VPS CRM.*
 
 ### 2.2 End-to-End B2B Commercial Sequence
 
-[![Figure 3: End-to-End B2B Commercial Sequence](./docs/diagrams/03-b2b-commercial-sequence.png)](./docs/diagrams/03-b2b-commercial-sequence.png)  
+[![Figure 3: End-to-End B2B Commercial Sequence](./diagrams/03-b2b-commercial-sequence.png)](./diagrams/03-b2b-commercial-sequence.png)  
 *Figure 3: Cross-actor commercial sequence covering RFQ submission, internal supplier pricing, versioned PDF quotations, commercial approval, and order milestone tracking.*
 
 ---
@@ -94,7 +94,7 @@ Variant Products Sourcing Inc. (VPS) requires a unified, international-facing B2
 
 ### 4.1 Confidentiality & Access Boundary Diagram
 
-[![Figure 4: RBAC & Supplier Confidentiality Boundary](./docs/diagrams/04-rbac-confidentiality.png)](./docs/diagrams/04-rbac-confidentiality.png)  
+[![Figure 4: RBAC & Supplier Confidentiality Boundary](./diagrams/04-rbac-confidentiality.png)](./diagrams/04-rbac-confidentiality.png)  
 *Figure 4: Role-based access boundary isolating supplier identity, vendor quotes, source prices, and margins from buyer-facing APIs.*
 
 ### 4.2 Role Permission Scope
@@ -117,24 +117,24 @@ Variant Products Sourcing Inc. (VPS) requires a unified, international-facing B2
 
 ### 5.1 Centralized Database Entities (23 Principal Entities)
 
-[![Figure 5: Centralized Database Entity-Relationship Diagram](./docs/diagrams/05-database-erd.png)](./docs/diagrams/05-database-erd.png)  
+[![Figure 5: Centralized Database Entity-Relationship Diagram](./diagrams/05-database-erd.png)](./diagrams/05-database-erd.png)  
 *Figure 5: Core relational schema connecting users, companies, suppliers, catalogue, RFQs, versioned quotations, orders, QC, shipments, CMS, and audit logs.*
 
 ### 5.2 Core Transactional State Machines
 
 #### RFQ Lifecycle (`MOD-04`)
 
-[![Figure 6: RFQ Lifecycle State Machine](./docs/diagrams/06-rfq-lifecycle.png)](./docs/diagrams/06-rfq-lifecycle.png)  
+[![Figure 6: RFQ Lifecycle State Machine](./diagrams/06-rfq-lifecycle.png)](./diagrams/06-rfq-lifecycle.png)  
 *Figure 6: Eleven-state RFQ workflow from draft creation through supplier enquiry, quotation negotiation, order conversion, and closure.*
 
 #### Quotation & Commercial Control Lifecycle (`MOD-04`)
 
-[![Figure 7: Quotation & Revision Lifecycle](./docs/diagrams/07-quotation-lifecycle.png)](./docs/diagrams/07-quotation-lifecycle.png)  
+[![Figure 7: Quotation & Revision Lifecycle](./diagrams/07-quotation-lifecycle.png)](./diagrams/07-quotation-lifecycle.png)  
 *Figure 7: Quotation states supporting internal approval, buyer viewing, line-item partial/full acceptance, versioned revisions, expiry, and withdrawal.*
 
 #### Order Execution & Buyer-Visible Milestones (`MOD-06`)
 
-[![Figure 8: Order Execution & Milestone Pipeline](./docs/diagrams/08-order-lifecycle.png)](./docs/diagrams/08-order-lifecycle.png)  
+[![Figure 8: Order Execution & Milestone Pipeline](./diagrams/08-order-lifecycle.png)](./diagrams/08-order-lifecycle.png)  
 *Figure 8: Fifteen-state order execution workflow (`*` denotes the 8 buyer-visible portal milestones).*
 
 ### 5.3 All Entity Status Lifecycles
@@ -179,7 +179,7 @@ Variant Products Sourcing Inc. (VPS) requires a unified, international-facing B2
 
 ### 6.4 CMS Publishing & IP Complaint Governance Flow
 
-[![Figure 9: CMS Publishing & IP Complaint Governance Flow](./docs/diagrams/09-cms-and-ip-workflow.png)](./docs/diagrams/09-cms-and-ip-workflow.png)  
+[![Figure 9: CMS Publishing & IP Complaint Governance Flow](./diagrams/09-cms-and-ip-workflow.png)](./diagrams/09-cms-and-ip-workflow.png)  
 *Figure 9: Pre-publish CMS preview gate and IP complaint review workflow enabling listing suspension or closure.*
 
 ---
@@ -218,7 +218,7 @@ Variant Products Sourcing Inc. (VPS) requires a unified, international-facing B2
 
 ## 8. Phased Delivery Roadmap & Work Breakdown
 
-[![Figure 10: Phased Delivery Roadmap](./docs/diagrams/10-delivery-roadmap.png)](./docs/diagrams/10-delivery-roadmap.png)  
+[![Figure 10: Phased Delivery Roadmap](./diagrams/10-delivery-roadmap.png)](./diagrams/10-delivery-roadmap.png)  
 *Figure 10: Eight-phase delivery sequence spanning MVP (P0 Phases 1–5), Phase 2 Operations (P1 Phase 6), and Future Enhancements (P2 Phases 7–8).*
 
 > *Note: Phases 1–5 deliver the complete P0 MVP buyer journey (`Catalogue → RFQ → Quotation → Controlled Order`) before Phase 2 (P1) and Future (P2) expansions.*
