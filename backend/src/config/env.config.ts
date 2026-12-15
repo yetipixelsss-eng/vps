@@ -7,10 +7,67 @@ export interface AppEnv {
   databaseSsl: boolean;
   databaseSchema: string;
   supabaseUrl: string;
-  supabaseAnonKey: string;
   supabaseServiceRoleKey: string;
   supabaseStorageBucket: string;
+  jwtAccessSecret: string;
+  jwtAccessExpiresIn: string;
+  jwtRefreshExpiresIn: string;
 }
+
+const PLACEHOLDER_SECRET_RE = /^(change[-_ ]?me|your[-_ ]|placeholder|replace[-_ ]?me|example)/i;
+
+export const parseDurationToSeconds = (value: string): number => {
+  const match = /^([1-9][0-9]*)(s|m|h|d)$/i.exec(value.trim());
+  if (!match) {
+    throw new Error(
+      'JWT_REFRESH_EXPIRES_IN must be a positive duration such as 30m, 12h, or 7d.',
+    );
+  }
+
+  const amount = Number(match[1]);
+  const unit = match[2].toLowerCase();
+  const multiplier = unit === 's' ? 1 : unit === 'm' ? 60 : unit === 'h' ? 3600 : 86400;
+  const seconds = amount * multiplier;
+
+  if (!Number.isSafeInteger(seconds)) {
+    throw new Error('JWT_REFRESH_EXPIRES_IN is too large.');
+  }
+
+  return seconds;
+};
+
+/**
+ * Validate security-critical environment variables before Nest creates providers.
+ * Values are never included in validation errors to avoid leaking secrets to logs.
+ */
+export const validateAppEnv = (
+  config: Record<string, unknown>,
+): Record<string, unknown> => {
+  const databaseUrl = String(config.DATABASE_URL ?? '').trim();
+  if (!databaseUrl || databaseUrl.includes('[YOUR-')) {
+    throw new Error('DATABASE_URL is required and must contain a real database connection string.');
+  }
+
+  const accessSecret = String(config.JWT_ACCESS_SECRET ?? '').trim();
+  if (accessSecret.length < 32 || PLACEHOLDER_SECRET_RE.test(accessSecret)) {
+    throw new Error(
+      'JWT_ACCESS_SECRET is required, must be at least 32 characters, and must not be a placeholder.',
+    );
+  }
+
+  const supabaseUrl = String(config.SUPABASE_URL ?? '').trim();
+  const serviceRoleKey = String(config.SUPABASE_SERVICE_ROLE_KEY ?? '').trim();
+  if (Boolean(supabaseUrl) !== Boolean(serviceRoleKey)) {
+    throw new Error(
+      'Configure both SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to enable Supabase, or leave both empty.',
+    );
+  }
+
+  const refreshExpiresIn = String(config.JWT_REFRESH_EXPIRES_IN ?? '7d');
+  parseDurationToSeconds(refreshExpiresIn);
+
+  return config;
+};
 
 export const loadAppEnv = (): AppEnv => ({
   nodeEnv: process.env.NODE_ENV ?? 'development',
@@ -21,7 +78,9 @@ export const loadAppEnv = (): AppEnv => ({
   databaseSsl: process.env.DATABASE_SSL !== 'false',
   databaseSchema: process.env.DATABASE_SCHEMA || 'public',
   supabaseUrl: process.env.SUPABASE_URL ?? '',
-  supabaseAnonKey: process.env.SUPABASE_ANON_KEY ?? '',
   supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
   supabaseStorageBucket: process.env.SUPABASE_STORAGE_BUCKET ?? 'vps-assets',
+  jwtAccessSecret: process.env.JWT_ACCESS_SECRET ?? '',
+  jwtAccessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN ?? '15m',
+  jwtRefreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN ?? '7d',
 });
