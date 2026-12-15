@@ -62,6 +62,14 @@ export const validateAppEnv = (
       'Configure both SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to enable Supabase, or leave both empty.',
     );
   }
+  if (
+    supabaseUrl.includes('[YOUR-') ||
+    (serviceRoleKey && (serviceRoleKey.length < 20 || PLACEHOLDER_SECRET_RE.test(serviceRoleKey)))
+  ) {
+    throw new Error(
+      'SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must contain real Supabase project credentials, not placeholders.',
+    );
+  }
 
   const refreshExpiresIn = String(config.JWT_REFRESH_EXPIRES_IN ?? '7d');
   parseDurationToSeconds(refreshExpiresIn);
