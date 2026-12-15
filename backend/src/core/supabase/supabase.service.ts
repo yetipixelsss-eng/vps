@@ -15,15 +15,13 @@ export class SupabaseService {
 
   constructor(private readonly config: ConfigService) {
     const url = this.config.get<string>('SUPABASE_URL')?.trim();
-    const key =
-      this.config.get<string>('SUPABASE_SERVICE_ROLE_KEY')?.trim() ||
-      this.config.get<string>('SUPABASE_ANON_KEY')?.trim();
+    const serviceRoleKey = this.config.get<string>('SUPABASE_SERVICE_ROLE_KEY')?.trim();
 
     this.bucket = this.config.get<string>('SUPABASE_STORAGE_BUCKET', 'vps-assets');
     this.schema = (this.config.get<string>('DATABASE_SCHEMA') || 'public').trim();
 
-    if (url && key) {
-      this.client = createClient(url, key, {
+    if (url && serviceRoleKey) {
+      this.client = createClient(url, serviceRoleKey, {
         db: { schema: this.schema },
         auth: { autoRefreshToken: false, persistSession: false },
       });
@@ -32,7 +30,7 @@ export class SupabaseService {
       );
     } else {
       this.logger.warn(
-        'SUPABASE_URL / key not set yet; Supabase Storage & Auth helpers inactive',
+        'Supabase server client inactive; configure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to enable it.',
       );
     }
   }
@@ -43,7 +41,9 @@ export class SupabaseService {
 
   getClient(): SupabaseClient<any, any, any> {
     if (!this.client) {
-      throw new Error('Supabase client is not configured. Set SUPABASE_URL and keys in .env.');
+      throw new Error(
+        'Supabase client is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env.',
+      );
     }
     return this.client;
   }
