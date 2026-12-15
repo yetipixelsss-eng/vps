@@ -4,7 +4,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
-import { loadAppEnv } from './config/env.config';
+import { loadAppEnv, validateAppEnv } from './config/env.config';
 import { AuditModule } from './core/audit/audit.module';
 import { DatabaseModule } from './core/database/database.module';
 import { MailModule } from './core/mail/mail.module';
@@ -28,7 +28,11 @@ import { UsersModule } from './modules/users/users.module';
  */
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true, load: [loadAppEnv] }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      load: [loadAppEnv],
+      validate: validateAppEnv,
+    }),
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => [
