@@ -15,6 +15,7 @@ import { AuditService } from '../../core/audit/audit.service';
 import { DatabaseService } from '../../core/database/database.service';
 import { LoginDto } from './dto/auth.dto';
 import { RegisterBuyerDto } from './dto/register-buyer.dto';
+import { parseDurationToSeconds } from '../../config/env.config';
 
 interface UserRow {
   id: string;
@@ -285,20 +286,20 @@ export class AuthService {
   ) {
     const payload = { sub: user.id, email: user.email, role: user.role_code };
     const accessToken = await this.jwt.signAsync(payload, {
-      secret: this.config.get<string>(
-        'JWT_ACCESS_SECRET',
-        'vps-dev-access-secret-key-minimum-32-chars',
-      ),
+      secret: this.config.getOrThrow<string>('JWT_ACCESS_SECRET'),
       expiresIn: this.config.get<string>('JWT_ACCESS_EXPIRES_IN', '15m') as any,
     });
 
     const refreshToken = crypto.randomBytes(36).toString('hex');
     const refreshHash = this.hashToken(refreshToken);
+    const refreshTtlSeconds = parseDurationToSeconds(
+      this.config.get<string>('JWT_REFRESH_EXPIRES_IN', '7d'),
+    );
 
     await this.db.query(
       `INSERT INTO user_sessions (user_id, refresh_token_hash, user_agent, ip_address, expires_at)
-       VALUES ($1, $2, $3, $4, NOW() + interval '7 days')`,
-      [user.id, refreshHash, userAgent ?? null, ipAddress ?? null],
+       VALUES ($1, $2, $3, $4, NOW() + ($5 * INTERVAL '1 second'))`,
+      [user.id, refreshHash, userAgent ?? null, ipAddress ?? null, refreshTtlSeconds],
     );
 
     return { accessToken, refreshToken };
