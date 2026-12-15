@@ -14,7 +14,7 @@ export interface AppEnv {
   jwtRefreshExpiresIn: string;
 }
 
-const PLACEHOLDER_SECRET_RE = /^(change[-_ ]?me|your[-_ ]|placeholder|replace[-_ ]?me|example)/i;
+const PLACEHOLDER_SECRET_RE = /^(change[-_ ]?me|your[-_ ]|placeholder|replace[-_ ]?(me|with)|example)/i;
 
 export const parseDurationToSeconds = (value: string): number => {
   const match = /^([1-9][0-9]*)(s|m|h|d)$/i.exec(value.trim());
