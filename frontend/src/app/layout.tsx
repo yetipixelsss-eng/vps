@@ -18,8 +18,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "VPS",
-  description: "VPS Management Platform",
+  title: "VPS | Global Sourcing & Manufacturing Solutions",
+  description:
+    "VPS connects businesses with sourcing, product development, manufacturing, and production coordination solutions.",
 };
 
 export default function RootLayout({

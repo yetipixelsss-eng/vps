@@ -6,7 +6,7 @@ import { productCategories } from "@/data/homepage";
 
 export default function CategoriesSection() {
   return (
-    <section className="categories-section" id="featured-products">
+    <section className="categories-section" id="categories">
       <Container>
         <div className="categories-section__heading">
           <SectionHeading
