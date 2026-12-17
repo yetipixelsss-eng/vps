@@ -1,0 +1,4 @@
+src/core/mail/dto/mail.dto.ts
+src/core/mail/mail.module.ts
+src/core/mail/mail.service.ts
+src/core/mail/notifications.controller.ts

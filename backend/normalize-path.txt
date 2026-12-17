@@ -1,0 +1,1026 @@
+normalize-path@3.0.0 dev
+node_modules/normalize-path
+  normalize-path@"^3.0.0" from anymatch@3.1.3
+  node_modules/anymatch
+    anymatch@"^3.0.3" from jest-haste-map@29.7.0
+    node_modules/jest-haste-map
+      jest-haste-map@"^29.7.0" from @jest/core@29.7.0
+      node_modules/@jest/core
+        @jest/core@"^29.7.0" from jest@29.7.0
+        node_modules/jest
+          dev jest@"^29.7.0" from the root project
+          peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+          node_modules/ts-jest
+            dev ts-jest@"^29.2.6" from the root project
+        @jest/core@"^29.7.0" from jest-cli@29.7.0
+        node_modules/jest-cli
+          jest-cli@"^29.7.0" from jest@29.7.0
+          node_modules/jest
+            dev jest@"^29.7.0" from the root project
+            peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+            node_modules/ts-jest
+              dev ts-jest@"^29.2.6" from the root project
+      jest-haste-map@"^29.7.0" from @jest/test-sequencer@29.7.0
+      node_modules/@jest/test-sequencer
+        @jest/test-sequencer@"^29.7.0" from jest-config@29.7.0
+        node_modules/jest-config
+          jest-config@"^29.7.0" from @jest/core@29.7.0
+          node_modules/@jest/core
+            @jest/core@"^29.7.0" from jest@29.7.0
+            node_modules/jest
+              dev jest@"^29.7.0" from the root project
+              peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+              node_modules/ts-jest
+                dev ts-jest@"^29.2.6" from the root project
+            @jest/core@"^29.7.0" from jest-cli@29.7.0
+            node_modules/jest-cli
+              jest-cli@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+          jest-config@"^29.7.0" from create-jest@29.7.0
+          node_modules/create-jest
+            create-jest@"^29.7.0" from jest-cli@29.7.0
+            node_modules/jest-cli
+              jest-cli@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+          jest-config@"^29.7.0" from jest-cli@29.7.0
+          node_modules/jest-cli
+            jest-cli@"^29.7.0" from jest@29.7.0
+            node_modules/jest
+              dev jest@"^29.7.0" from the root project
+              peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+              node_modules/ts-jest
+                dev ts-jest@"^29.2.6" from the root project
+      jest-haste-map@"^29.7.0" from @jest/transform@29.7.0
+      node_modules/@jest/transform
+        @jest/transform@"^29.7.0" from @jest/core@29.7.0
+        node_modules/@jest/core
+          @jest/core@"^29.7.0" from jest@29.7.0
+          node_modules/jest
+            dev jest@"^29.7.0" from the root project
+            peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+            node_modules/ts-jest
+              dev ts-jest@"^29.2.6" from the root project
+          @jest/core@"^29.7.0" from jest-cli@29.7.0
+          node_modules/jest-cli
+            jest-cli@"^29.7.0" from jest@29.7.0
+            node_modules/jest
+              dev jest@"^29.7.0" from the root project
+              peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+              node_modules/ts-jest
+                dev ts-jest@"^29.2.6" from the root project
+        @jest/transform@"^29.7.0" from @jest/reporters@29.7.0
+        node_modules/@jest/reporters
+          @jest/reporters@"^29.7.0" from @jest/core@29.7.0
+          node_modules/@jest/core
+            @jest/core@"^29.7.0" from jest@29.7.0
+            node_modules/jest
+              dev jest@"^29.7.0" from the root project
+              peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+              node_modules/ts-jest
+                dev ts-jest@"^29.2.6" from the root project
+            @jest/core@"^29.7.0" from jest-cli@29.7.0
+            node_modules/jest-cli
+              jest-cli@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+        @jest/transform@"^29.7.0" from babel-jest@29.7.0
+        node_modules/babel-jest
+          babel-jest@"^29.7.0" from jest-config@29.7.0
+          node_modules/jest-config
+            jest-config@"^29.7.0" from @jest/core@29.7.0
+            node_modules/@jest/core
+              @jest/core@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+              @jest/core@"^29.7.0" from jest-cli@29.7.0
+              node_modules/jest-cli
+                jest-cli@"^29.7.0" from jest@29.7.0
+                node_modules/jest
+                  dev jest@"^29.7.0" from the root project
+                  peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                  node_modules/ts-jest
+                    dev ts-jest@"^29.2.6" from the root project
+            jest-config@"^29.7.0" from create-jest@29.7.0
+            node_modules/create-jest
+              create-jest@"^29.7.0" from jest-cli@29.7.0
+              node_modules/jest-cli
+                jest-cli@"^29.7.0" from jest@29.7.0
+                node_modules/jest
+                  dev jest@"^29.7.0" from the root project
+                  peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                  node_modules/ts-jest
+                    dev ts-jest@"^29.2.6" from the root project
+            jest-config@"^29.7.0" from jest-cli@29.7.0
+            node_modules/jest-cli
+              jest-cli@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+          peerOptional babel-jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+          node_modules/ts-jest
+            dev ts-jest@"^29.2.6" from the root project
+        @jest/transform@"^29.7.0" from jest-runner@29.7.0
+        node_modules/jest-runner
+          jest-runner@"^29.7.0" from @jest/core@29.7.0
+          node_modules/@jest/core
+            @jest/core@"^29.7.0" from jest@29.7.0
+            node_modules/jest
+              dev jest@"^29.7.0" from the root project
+              peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+              node_modules/ts-jest
+                dev ts-jest@"^29.2.6" from the root project
+            @jest/core@"^29.7.0" from jest-cli@29.7.0
+            node_modules/jest-cli
+              jest-cli@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+          jest-runner@"^29.7.0" from jest-config@29.7.0
+          node_modules/jest-config
+            jest-config@"^29.7.0" from @jest/core@29.7.0
+            node_modules/@jest/core
+              @jest/core@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+              @jest/core@"^29.7.0" from jest-cli@29.7.0
+              node_modules/jest-cli
+                jest-cli@"^29.7.0" from jest@29.7.0
+                node_modules/jest
+                  dev jest@"^29.7.0" from the root project
+                  peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                  node_modules/ts-jest
+                    dev ts-jest@"^29.2.6" from the root project
+            jest-config@"^29.7.0" from create-jest@29.7.0
+            node_modules/create-jest
+              create-jest@"^29.7.0" from jest-cli@29.7.0
+              node_modules/jest-cli
+                jest-cli@"^29.7.0" from jest@29.7.0
+                node_modules/jest
+                  dev jest@"^29.7.0" from the root project
+                  peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                  node_modules/ts-jest
+                    dev ts-jest@"^29.2.6" from the root project
+            jest-config@"^29.7.0" from jest-cli@29.7.0
+            node_modules/jest-cli
+              jest-cli@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+        @jest/transform@"^29.7.0" from jest-runtime@29.7.0
+        node_modules/jest-runtime
+          jest-runtime@"^29.7.0" from @jest/core@29.7.0
+          node_modules/@jest/core
+            @jest/core@"^29.7.0" from jest@29.7.0
+            node_modules/jest
+              dev jest@"^29.7.0" from the root project
+              peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+              node_modules/ts-jest
+                dev ts-jest@"^29.2.6" from the root project
+            @jest/core@"^29.7.0" from jest-cli@29.7.0
+            node_modules/jest-cli
+              jest-cli@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+          jest-runtime@"^29.7.0" from jest-circus@29.7.0
+          node_modules/jest-circus
+            jest-circus@"^29.7.0" from jest-config@29.7.0
+            node_modules/jest-config
+              jest-config@"^29.7.0" from @jest/core@29.7.0
+              node_modules/@jest/core
+                @jest/core@"^29.7.0" from jest@29.7.0
+                node_modules/jest
+                  dev jest@"^29.7.0" from the root project
+                  peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                  node_modules/ts-jest
+                    dev ts-jest@"^29.2.6" from the root project
+                @jest/core@"^29.7.0" from jest-cli@29.7.0
+                node_modules/jest-cli
+                  jest-cli@"^29.7.0" from jest@29.7.0
+                  node_modules/jest
+                    dev jest@"^29.7.0" from the root project
+                    peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                    node_modules/ts-jest
+                      dev ts-jest@"^29.2.6" from the root project
+              jest-config@"^29.7.0" from create-jest@29.7.0
+              node_modules/create-jest
+                create-jest@"^29.7.0" from jest-cli@29.7.0
+                node_modules/jest-cli
+                  jest-cli@"^29.7.0" from jest@29.7.0
+                  node_modules/jest
+                    dev jest@"^29.7.0" from the root project
+                    peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                    node_modules/ts-jest
+                      dev ts-jest@"^29.2.6" from the root project
+              jest-config@"^29.7.0" from jest-cli@29.7.0
+              node_modules/jest-cli
+                jest-cli@"^29.7.0" from jest@29.7.0
+                node_modules/jest
+                  dev jest@"^29.7.0" from the root project
+                  peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                  node_modules/ts-jest
+                    dev ts-jest@"^29.2.6" from the root project
+          jest-runtime@"^29.7.0" from jest-runner@29.7.0
+          node_modules/jest-runner
+            jest-runner@"^29.7.0" from @jest/core@29.7.0
+            node_modules/@jest/core
+              @jest/core@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+              @jest/core@"^29.7.0" from jest-cli@29.7.0
+              node_modules/jest-cli
+                jest-cli@"^29.7.0" from jest@29.7.0
+                node_modules/jest
+                  dev jest@"^29.7.0" from the root project
+                  peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                  node_modules/ts-jest
+                    dev ts-jest@"^29.2.6" from the root project
+            jest-runner@"^29.7.0" from jest-config@29.7.0
+            node_modules/jest-config
+              jest-config@"^29.7.0" from @jest/core@29.7.0
+              node_modules/@jest/core
+                @jest/core@"^29.7.0" from jest@29.7.0
+                node_modules/jest
+                  dev jest@"^29.7.0" from the root project
+                  peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                  node_modules/ts-jest
+                    dev ts-jest@"^29.2.6" from the root project
+                @jest/core@"^29.7.0" from jest-cli@29.7.0
+                node_modules/jest-cli
+                  jest-cli@"^29.7.0" from jest@29.7.0
+                  node_modules/jest
+                    dev jest@"^29.7.0" from the root project
+                    peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                    node_modules/ts-jest
+                      dev ts-jest@"^29.2.6" from the root project
+              jest-config@"^29.7.0" from create-jest@29.7.0
+              node_modules/create-jest
+                create-jest@"^29.7.0" from jest-cli@29.7.0
+                node_modules/jest-cli
+                  jest-cli@"^29.7.0" from jest@29.7.0
+                  node_modules/jest
+                    dev jest@"^29.7.0" from the root project
+                    peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                    node_modules/ts-jest
+                      dev ts-jest@"^29.2.6" from the root project
+              jest-config@"^29.7.0" from jest-cli@29.7.0
+              node_modules/jest-cli
+                jest-cli@"^29.7.0" from jest@29.7.0
+                node_modules/jest
+                  dev jest@"^29.7.0" from the root project
+                  peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                  node_modules/ts-jest
+                    dev ts-jest@"^29.2.6" from the root project
+        @jest/transform@"^29.7.0" from jest-snapshot@29.7.0
+        node_modules/jest-snapshot
+          jest-snapshot@"^29.7.0" from @jest/core@29.7.0
+          node_modules/@jest/core
+            @jest/core@"^29.7.0" from jest@29.7.0
+            node_modules/jest
+              dev jest@"^29.7.0" from the root project
+              peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+              node_modules/ts-jest
+                dev ts-jest@"^29.2.6" from the root project
+            @jest/core@"^29.7.0" from jest-cli@29.7.0
+            node_modules/jest-cli
+              jest-cli@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+          jest-snapshot@"^29.7.0" from @jest/expect@29.7.0
+          node_modules/@jest/expect
+            @jest/expect@"^29.7.0" from @jest/globals@29.7.0
+            node_modules/@jest/globals
+              @jest/globals@"^29.7.0" from jest-runtime@29.7.0
+              node_modules/jest-runtime
+                jest-runtime@"^29.7.0" from @jest/core@29.7.0
+                node_modules/@jest/core
+                  @jest/core@"^29.7.0" from jest@29.7.0
+                  node_modules/jest
+                    dev jest@"^29.7.0" from the root project
+                    peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                    node_modules/ts-jest
+                      dev ts-jest@"^29.2.6" from the root project
+                  @jest/core@"^29.7.0" from jest-cli@29.7.0
+                  node_modules/jest-cli
+                    jest-cli@"^29.7.0" from jest@29.7.0
+                    node_modules/jest
+                      dev jest@"^29.7.0" from the root project
+                      peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                      node_modules/ts-jest
+                        dev ts-jest@"^29.2.6" from the root project
+                jest-runtime@"^29.7.0" from jest-circus@29.7.0
+                node_modules/jest-circus
+                  jest-circus@"^29.7.0" from jest-config@29.7.0
+                  node_modules/jest-config
+                    jest-config@"^29.7.0" from @jest/core@29.7.0
+                    node_modules/@jest/core
+                      @jest/core@"^29.7.0" from jest@29.7.0
+                      node_modules/jest
+                        dev jest@"^29.7.0" from the root project
+                        peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                        node_modules/ts-jest
+                          dev ts-jest@"^29.2.6" from the root project
+                      @jest/core@"^29.7.0" from jest-cli@29.7.0
+                      node_modules/jest-cli
+                        jest-cli@"^29.7.0" from jest@29.7.0
+                        node_modules/jest
+                          dev jest@"^29.7.0" from the root project
+                          peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                          node_modules/ts-jest
+                            dev ts-jest@"^29.2.6" from the root project
+                    jest-config@"^29.7.0" from create-jest@29.7.0
+                    node_modules/create-jest
+                      create-jest@"^29.7.0" from jest-cli@29.7.0
+                      node_modules/jest-cli
+                        jest-cli@"^29.7.0" from jest@29.7.0
+                        node_modules/jest
+                          dev jest@"^29.7.0" from the root project
+                          peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                          node_modules/ts-jest
+                            dev ts-jest@"^29.2.6" from the root project
+                    jest-config@"^29.7.0" from jest-cli@29.7.0
+                    node_modules/jest-cli
+                      jest-cli@"^29.7.0" from jest@29.7.0
+                      node_modules/jest
+                        dev jest@"^29.7.0" from the root project
+                        peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                        node_modules/ts-jest
+                          dev ts-jest@"^29.2.6" from the root project
+                jest-runtime@"^29.7.0" from jest-runner@29.7.0
+                node_modules/jest-runner
+                  jest-runner@"^29.7.0" from @jest/core@29.7.0
+                  node_modules/@jest/core
+                    @jest/core@"^29.7.0" from jest@29.7.0
+                    node_modules/jest
+                      dev jest@"^29.7.0" from the root project
+                      peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                      node_modules/ts-jest
+                        dev ts-jest@"^29.2.6" from the root project
+                    @jest/core@"^29.7.0" from jest-cli@29.7.0
+                    node_modules/jest-cli
+                      jest-cli@"^29.7.0" from jest@29.7.0
+                      node_modules/jest
+                        dev jest@"^29.7.0" from the root project
+                        peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                        node_modules/ts-jest
+                          dev ts-jest@"^29.2.6" from the root project
+                  jest-runner@"^29.7.0" from jest-config@29.7.0
+                  node_modules/jest-config
+                    jest-config@"^29.7.0" from @jest/core@29.7.0
+                    node_modules/@jest/core
+                      @jest/core@"^29.7.0" from jest@29.7.0
+                      node_modules/jest
+                        dev jest@"^29.7.0" from the root project
+                        peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                        node_modules/ts-jest
+                          dev ts-jest@"^29.2.6" from the root project
+                      @jest/core@"^29.7.0" from jest-cli@29.7.0
+                      node_modules/jest-cli
+                        jest-cli@"^29.7.0" from jest@29.7.0
+                        node_modules/jest
+                          dev jest@"^29.7.0" from the root project
+                          peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                          node_modules/ts-jest
+                            dev ts-jest@"^29.2.6" from the root project
+                    jest-config@"^29.7.0" from create-jest@29.7.0
+                    node_modules/create-jest
+                      create-jest@"^29.7.0" from jest-cli@29.7.0
+                      node_modules/jest-cli
+                        jest-cli@"^29.7.0" from jest@29.7.0
+                        node_modules/jest
+                          dev jest@"^29.7.0" from the root project
+                          peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                          node_modules/ts-jest
+                            dev ts-jest@"^29.2.6" from the root project
+                    jest-config@"^29.7.0" from jest-cli@29.7.0
+                    node_modules/jest-cli
+                      jest-cli@"^29.7.0" from jest@29.7.0
+                      node_modules/jest
+                        dev jest@"^29.7.0" from the root project
+                        peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                        node_modules/ts-jest
+                          dev ts-jest@"^29.2.6" from the root project
+            @jest/expect@"^29.7.0" from jest-circus@29.7.0
+            node_modules/jest-circus
+              jest-circus@"^29.7.0" from jest-config@29.7.0
+              node_modules/jest-config
+                jest-config@"^29.7.0" from @jest/core@29.7.0
+                node_modules/@jest/core
+                  @jest/core@"^29.7.0" from jest@29.7.0
+                  node_modules/jest
+                    dev jest@"^29.7.0" from the root project
+                    peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                    node_modules/ts-jest
+                      dev ts-jest@"^29.2.6" from the root project
+                  @jest/core@"^29.7.0" from jest-cli@29.7.0
+                  node_modules/jest-cli
+                    jest-cli@"^29.7.0" from jest@29.7.0
+                    node_modules/jest
+                      dev jest@"^29.7.0" from the root project
+                      peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                      node_modules/ts-jest
+                        dev ts-jest@"^29.2.6" from the root project
+                jest-config@"^29.7.0" from create-jest@29.7.0
+                node_modules/create-jest
+                  create-jest@"^29.7.0" from jest-cli@29.7.0
+                  node_modules/jest-cli
+                    jest-cli@"^29.7.0" from jest@29.7.0
+                    node_modules/jest
+                      dev jest@"^29.7.0" from the root project
+                      peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                      node_modules/ts-jest
+                        dev ts-jest@"^29.2.6" from the root project
+                jest-config@"^29.7.0" from jest-cli@29.7.0
+                node_modules/jest-cli
+                  jest-cli@"^29.7.0" from jest@29.7.0
+                  node_modules/jest
+                    dev jest@"^29.7.0" from the root project
+                    peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                    node_modules/ts-jest
+                      dev ts-jest@"^29.2.6" from the root project
+          jest-snapshot@"^29.7.0" from jest-circus@29.7.0
+          node_modules/jest-circus
+            jest-circus@"^29.7.0" from jest-config@29.7.0
+            node_modules/jest-config
+              jest-config@"^29.7.0" from @jest/core@29.7.0
+              node_modules/@jest/core
+                @jest/core@"^29.7.0" from jest@29.7.0
+                node_modules/jest
+                  dev jest@"^29.7.0" from the root project
+                  peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                  node_modules/ts-jest
+                    dev ts-jest@"^29.2.6" from the root project
+                @jest/core@"^29.7.0" from jest-cli@29.7.0
+                node_modules/jest-cli
+                  jest-cli@"^29.7.0" from jest@29.7.0
+                  node_modules/jest
+                    dev jest@"^29.7.0" from the root project
+                    peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                    node_modules/ts-jest
+                      dev ts-jest@"^29.2.6" from the root project
+              jest-config@"^29.7.0" from create-jest@29.7.0
+              node_modules/create-jest
+                create-jest@"^29.7.0" from jest-cli@29.7.0
+                node_modules/jest-cli
+                  jest-cli@"^29.7.0" from jest@29.7.0
+                  node_modules/jest
+                    dev jest@"^29.7.0" from the root project
+                    peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                    node_modules/ts-jest
+                      dev ts-jest@"^29.2.6" from the root project
+              jest-config@"^29.7.0" from jest-cli@29.7.0
+              node_modules/jest-cli
+                jest-cli@"^29.7.0" from jest@29.7.0
+                node_modules/jest
+                  dev jest@"^29.7.0" from the root project
+                  peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                  node_modules/ts-jest
+                    dev ts-jest@"^29.2.6" from the root project
+          jest-snapshot@"^29.7.0" from jest-resolve-dependencies@29.7.0
+          node_modules/jest-resolve-dependencies
+            jest-resolve-dependencies@"^29.7.0" from @jest/core@29.7.0
+            node_modules/@jest/core
+              @jest/core@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+              @jest/core@"^29.7.0" from jest-cli@29.7.0
+              node_modules/jest-cli
+                jest-cli@"^29.7.0" from jest@29.7.0
+                node_modules/jest
+                  dev jest@"^29.7.0" from the root project
+                  peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                  node_modules/ts-jest
+                    dev ts-jest@"^29.2.6" from the root project
+          jest-snapshot@"^29.7.0" from jest-runtime@29.7.0
+          node_modules/jest-runtime
+            jest-runtime@"^29.7.0" from @jest/core@29.7.0
+            node_modules/@jest/core
+              @jest/core@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+              @jest/core@"^29.7.0" from jest-cli@29.7.0
+              node_modules/jest-cli
+                jest-cli@"^29.7.0" from jest@29.7.0
+                node_modules/jest
+                  dev jest@"^29.7.0" from the root project
+                  peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                  node_modules/ts-jest
+                    dev ts-jest@"^29.2.6" from the root project
+            jest-runtime@"^29.7.0" from jest-circus@29.7.0
+            node_modules/jest-circus
+              jest-circus@"^29.7.0" from jest-config@29.7.0
+              node_modules/jest-config
+                jest-config@"^29.7.0" from @jest/core@29.7.0
+                node_modules/@jest/core
+                  @jest/core@"^29.7.0" from jest@29.7.0
+                  node_modules/jest
+                    dev jest@"^29.7.0" from the root project
+                    peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                    node_modules/ts-jest
+                      dev ts-jest@"^29.2.6" from the root project
+                  @jest/core@"^29.7.0" from jest-cli@29.7.0
+                  node_modules/jest-cli
+                    jest-cli@"^29.7.0" from jest@29.7.0
+                    node_modules/jest
+                      dev jest@"^29.7.0" from the root project
+                      peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                      node_modules/ts-jest
+                        dev ts-jest@"^29.2.6" from the root project
+                jest-config@"^29.7.0" from create-jest@29.7.0
+                node_modules/create-jest
+                  create-jest@"^29.7.0" from jest-cli@29.7.0
+                  node_modules/jest-cli
+                    jest-cli@"^29.7.0" from jest@29.7.0
+                    node_modules/jest
+                      dev jest@"^29.7.0" from the root project
+                      peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                      node_modules/ts-jest
+                        dev ts-jest@"^29.2.6" from the root project
+                jest-config@"^29.7.0" from jest-cli@29.7.0
+                node_modules/jest-cli
+                  jest-cli@"^29.7.0" from jest@29.7.0
+                  node_modules/jest
+                    dev jest@"^29.7.0" from the root project
+                    peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                    node_modules/ts-jest
+                      dev ts-jest@"^29.2.6" from the root project
+            jest-runtime@"^29.7.0" from jest-runner@29.7.0
+            node_modules/jest-runner
+              jest-runner@"^29.7.0" from @jest/core@29.7.0
+              node_modules/@jest/core
+                @jest/core@"^29.7.0" from jest@29.7.0
+                node_modules/jest
+                  dev jest@"^29.7.0" from the root project
+                  peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                  node_modules/ts-jest
+                    dev ts-jest@"^29.2.6" from the root project
+                @jest/core@"^29.7.0" from jest-cli@29.7.0
+                node_modules/jest-cli
+                  jest-cli@"^29.7.0" from jest@29.7.0
+                  node_modules/jest
+                    dev jest@"^29.7.0" from the root project
+                    peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                    node_modules/ts-jest
+                      dev ts-jest@"^29.2.6" from the root project
+              jest-runner@"^29.7.0" from jest-config@29.7.0
+              node_modules/jest-config
+                jest-config@"^29.7.0" from @jest/core@29.7.0
+                node_modules/@jest/core
+                  @jest/core@"^29.7.0" from jest@29.7.0
+                  node_modules/jest
+                    dev jest@"^29.7.0" from the root project
+                    peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                    node_modules/ts-jest
+                      dev ts-jest@"^29.2.6" from the root project
+                  @jest/core@"^29.7.0" from jest-cli@29.7.0
+                  node_modules/jest-cli
+                    jest-cli@"^29.7.0" from jest@29.7.0
+                    node_modules/jest
+                      dev jest@"^29.7.0" from the root project
+                      peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                      node_modules/ts-jest
+                        dev ts-jest@"^29.2.6" from the root project
+                jest-config@"^29.7.0" from create-jest@29.7.0
+                node_modules/create-jest
+                  create-jest@"^29.7.0" from jest-cli@29.7.0
+                  node_modules/jest-cli
+                    jest-cli@"^29.7.0" from jest@29.7.0
+                    node_modules/jest
+                      dev jest@"^29.7.0" from the root project
+                      peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                      node_modules/ts-jest
+                        dev ts-jest@"^29.2.6" from the root project
+                jest-config@"^29.7.0" from jest-cli@29.7.0
+                node_modules/jest-cli
+                  jest-cli@"^29.7.0" from jest@29.7.0
+                  node_modules/jest
+                    dev jest@"^29.7.0" from the root project
+                    peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                    node_modules/ts-jest
+                      dev ts-jest@"^29.2.6" from the root project
+        peerOptional @jest/transform@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+        node_modules/ts-jest
+          dev ts-jest@"^29.2.6" from the root project
+      jest-haste-map@"^29.7.0" from jest-resolve@29.7.0
+      node_modules/jest-resolve
+        jest-resolve@"^29.7.0" from @jest/core@29.7.0
+        node_modules/@jest/core
+          @jest/core@"^29.7.0" from jest@29.7.0
+          node_modules/jest
+            dev jest@"^29.7.0" from the root project
+            peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+            node_modules/ts-jest
+              dev ts-jest@"^29.2.6" from the root project
+          @jest/core@"^29.7.0" from jest-cli@29.7.0
+          node_modules/jest-cli
+            jest-cli@"^29.7.0" from jest@29.7.0
+            node_modules/jest
+              dev jest@"^29.7.0" from the root project
+              peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+              node_modules/ts-jest
+                dev ts-jest@"^29.2.6" from the root project
+        jest-resolve@"^29.7.0" from jest-config@29.7.0
+        node_modules/jest-config
+          jest-config@"^29.7.0" from @jest/core@29.7.0
+          node_modules/@jest/core
+            @jest/core@"^29.7.0" from jest@29.7.0
+            node_modules/jest
+              dev jest@"^29.7.0" from the root project
+              peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+              node_modules/ts-jest
+                dev ts-jest@"^29.2.6" from the root project
+            @jest/core@"^29.7.0" from jest-cli@29.7.0
+            node_modules/jest-cli
+              jest-cli@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+          jest-config@"^29.7.0" from create-jest@29.7.0
+          node_modules/create-jest
+            create-jest@"^29.7.0" from jest-cli@29.7.0
+            node_modules/jest-cli
+              jest-cli@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+          jest-config@"^29.7.0" from jest-cli@29.7.0
+          node_modules/jest-cli
+            jest-cli@"^29.7.0" from jest@29.7.0
+            node_modules/jest
+              dev jest@"^29.7.0" from the root project
+              peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+              node_modules/ts-jest
+                dev ts-jest@"^29.2.6" from the root project
+        peerOptional jest-resolve@"*" from jest-pnp-resolver@1.2.3
+        node_modules/jest-pnp-resolver
+          jest-pnp-resolver@"^1.2.2" from jest-resolve@29.7.0
+        jest-resolve@"^29.7.0" from jest-runner@29.7.0
+        node_modules/jest-runner
+          jest-runner@"^29.7.0" from @jest/core@29.7.0
+          node_modules/@jest/core
+            @jest/core@"^29.7.0" from jest@29.7.0
+            node_modules/jest
+              dev jest@"^29.7.0" from the root project
+              peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+              node_modules/ts-jest
+                dev ts-jest@"^29.2.6" from the root project
+            @jest/core@"^29.7.0" from jest-cli@29.7.0
+            node_modules/jest-cli
+              jest-cli@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+          jest-runner@"^29.7.0" from jest-config@29.7.0
+          node_modules/jest-config
+            jest-config@"^29.7.0" from @jest/core@29.7.0
+            node_modules/@jest/core
+              @jest/core@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+              @jest/core@"^29.7.0" from jest-cli@29.7.0
+              node_modules/jest-cli
+                jest-cli@"^29.7.0" from jest@29.7.0
+                node_modules/jest
+                  dev jest@"^29.7.0" from the root project
+                  peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                  node_modules/ts-jest
+                    dev ts-jest@"^29.2.6" from the root project
+            jest-config@"^29.7.0" from create-jest@29.7.0
+            node_modules/create-jest
+              create-jest@"^29.7.0" from jest-cli@29.7.0
+              node_modules/jest-cli
+                jest-cli@"^29.7.0" from jest@29.7.0
+                node_modules/jest
+                  dev jest@"^29.7.0" from the root project
+                  peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                  node_modules/ts-jest
+                    dev ts-jest@"^29.2.6" from the root project
+            jest-config@"^29.7.0" from jest-cli@29.7.0
+            node_modules/jest-cli
+              jest-cli@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+        jest-resolve@"^29.7.0" from jest-runtime@29.7.0
+        node_modules/jest-runtime
+          jest-runtime@"^29.7.0" from @jest/core@29.7.0
+          node_modules/@jest/core
+            @jest/core@"^29.7.0" from jest@29.7.0
+            node_modules/jest
+              dev jest@"^29.7.0" from the root project
+              peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+              node_modules/ts-jest
+                dev ts-jest@"^29.2.6" from the root project
+            @jest/core@"^29.7.0" from jest-cli@29.7.0
+            node_modules/jest-cli
+              jest-cli@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+          jest-runtime@"^29.7.0" from jest-circus@29.7.0
+          node_modules/jest-circus
+            jest-circus@"^29.7.0" from jest-config@29.7.0
+            node_modules/jest-config
+              jest-config@"^29.7.0" from @jest/core@29.7.0
+              node_modules/@jest/core
+                @jest/core@"^29.7.0" from jest@29.7.0
+                node_modules/jest
+                  dev jest@"^29.7.0" from the root project
+                  peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                  node_modules/ts-jest
+                    dev ts-jest@"^29.2.6" from the root project
+                @jest/core@"^29.7.0" from jest-cli@29.7.0
+                node_modules/jest-cli
+                  jest-cli@"^29.7.0" from jest@29.7.0
+                  node_modules/jest
+                    dev jest@"^29.7.0" from the root project
+                    peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                    node_modules/ts-jest
+                      dev ts-jest@"^29.2.6" from the root project
+              jest-config@"^29.7.0" from create-jest@29.7.0
+              node_modules/create-jest
+                create-jest@"^29.7.0" from jest-cli@29.7.0
+                node_modules/jest-cli
+                  jest-cli@"^29.7.0" from jest@29.7.0
+                  node_modules/jest
+                    dev jest@"^29.7.0" from the root project
+                    peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                    node_modules/ts-jest
+                      dev ts-jest@"^29.2.6" from the root project
+              jest-config@"^29.7.0" from jest-cli@29.7.0
+              node_modules/jest-cli
+                jest-cli@"^29.7.0" from jest@29.7.0
+                node_modules/jest
+                  dev jest@"^29.7.0" from the root project
+                  peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                  node_modules/ts-jest
+                    dev ts-jest@"^29.2.6" from the root project
+          jest-runtime@"^29.7.0" from jest-runner@29.7.0
+          node_modules/jest-runner
+            jest-runner@"^29.7.0" from @jest/core@29.7.0
+            node_modules/@jest/core
+              @jest/core@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+              @jest/core@"^29.7.0" from jest-cli@29.7.0
+              node_modules/jest-cli
+                jest-cli@"^29.7.0" from jest@29.7.0
+                node_modules/jest
+                  dev jest@"^29.7.0" from the root project
+                  peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                  node_modules/ts-jest
+                    dev ts-jest@"^29.2.6" from the root project
+            jest-runner@"^29.7.0" from jest-config@29.7.0
+            node_modules/jest-config
+              jest-config@"^29.7.0" from @jest/core@29.7.0
+              node_modules/@jest/core
+                @jest/core@"^29.7.0" from jest@29.7.0
+                node_modules/jest
+                  dev jest@"^29.7.0" from the root project
+                  peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                  node_modules/ts-jest
+                    dev ts-jest@"^29.2.6" from the root project
+                @jest/core@"^29.7.0" from jest-cli@29.7.0
+                node_modules/jest-cli
+                  jest-cli@"^29.7.0" from jest@29.7.0
+                  node_modules/jest
+                    dev jest@"^29.7.0" from the root project
+                    peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                    node_modules/ts-jest
+                      dev ts-jest@"^29.2.6" from the root project
+              jest-config@"^29.7.0" from create-jest@29.7.0
+              node_modules/create-jest
+                create-jest@"^29.7.0" from jest-cli@29.7.0
+                node_modules/jest-cli
+                  jest-cli@"^29.7.0" from jest@29.7.0
+                  node_modules/jest
+                    dev jest@"^29.7.0" from the root project
+                    peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                    node_modules/ts-jest
+                      dev ts-jest@"^29.2.6" from the root project
+              jest-config@"^29.7.0" from jest-cli@29.7.0
+              node_modules/jest-cli
+                jest-cli@"^29.7.0" from jest@29.7.0
+                node_modules/jest
+                  dev jest@"^29.7.0" from the root project
+                  peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                  node_modules/ts-jest
+                    dev ts-jest@"^29.2.6" from the root project
+      jest-haste-map@"^29.7.0" from jest-runner@29.7.0
+      node_modules/jest-runner
+        jest-runner@"^29.7.0" from @jest/core@29.7.0
+        node_modules/@jest/core
+          @jest/core@"^29.7.0" from jest@29.7.0
+          node_modules/jest
+            dev jest@"^29.7.0" from the root project
+            peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+            node_modules/ts-jest
+              dev ts-jest@"^29.2.6" from the root project
+          @jest/core@"^29.7.0" from jest-cli@29.7.0
+          node_modules/jest-cli
+            jest-cli@"^29.7.0" from jest@29.7.0
+            node_modules/jest
+              dev jest@"^29.7.0" from the root project
+              peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+              node_modules/ts-jest
+                dev ts-jest@"^29.2.6" from the root project
+        jest-runner@"^29.7.0" from jest-config@29.7.0
+        node_modules/jest-config
+          jest-config@"^29.7.0" from @jest/core@29.7.0
+          node_modules/@jest/core
+            @jest/core@"^29.7.0" from jest@29.7.0
+            node_modules/jest
+              dev jest@"^29.7.0" from the root project
+              peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+              node_modules/ts-jest
+                dev ts-jest@"^29.2.6" from the root project
+            @jest/core@"^29.7.0" from jest-cli@29.7.0
+            node_modules/jest-cli
+              jest-cli@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+          jest-config@"^29.7.0" from create-jest@29.7.0
+          node_modules/create-jest
+            create-jest@"^29.7.0" from jest-cli@29.7.0
+            node_modules/jest-cli
+              jest-cli@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+          jest-config@"^29.7.0" from jest-cli@29.7.0
+          node_modules/jest-cli
+            jest-cli@"^29.7.0" from jest@29.7.0
+            node_modules/jest
+              dev jest@"^29.7.0" from the root project
+              peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+              node_modules/ts-jest
+                dev ts-jest@"^29.2.6" from the root project
+      jest-haste-map@"^29.7.0" from jest-runtime@29.7.0
+      node_modules/jest-runtime
+        jest-runtime@"^29.7.0" from @jest/core@29.7.0
+        node_modules/@jest/core
+          @jest/core@"^29.7.0" from jest@29.7.0
+          node_modules/jest
+            dev jest@"^29.7.0" from the root project
+            peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+            node_modules/ts-jest
+              dev ts-jest@"^29.2.6" from the root project
+          @jest/core@"^29.7.0" from jest-cli@29.7.0
+          node_modules/jest-cli
+            jest-cli@"^29.7.0" from jest@29.7.0
+            node_modules/jest
+              dev jest@"^29.7.0" from the root project
+              peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+              node_modules/ts-jest
+                dev ts-jest@"^29.2.6" from the root project
+        jest-runtime@"^29.7.0" from jest-circus@29.7.0
+        node_modules/jest-circus
+          jest-circus@"^29.7.0" from jest-config@29.7.0
+          node_modules/jest-config
+            jest-config@"^29.7.0" from @jest/core@29.7.0
+            node_modules/@jest/core
+              @jest/core@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+              @jest/core@"^29.7.0" from jest-cli@29.7.0
+              node_modules/jest-cli
+                jest-cli@"^29.7.0" from jest@29.7.0
+                node_modules/jest
+                  dev jest@"^29.7.0" from the root project
+                  peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                  node_modules/ts-jest
+                    dev ts-jest@"^29.2.6" from the root project
+            jest-config@"^29.7.0" from create-jest@29.7.0
+            node_modules/create-jest
+              create-jest@"^29.7.0" from jest-cli@29.7.0
+              node_modules/jest-cli
+                jest-cli@"^29.7.0" from jest@29.7.0
+                node_modules/jest
+                  dev jest@"^29.7.0" from the root project
+                  peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                  node_modules/ts-jest
+                    dev ts-jest@"^29.2.6" from the root project
+            jest-config@"^29.7.0" from jest-cli@29.7.0
+            node_modules/jest-cli
+              jest-cli@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+        jest-runtime@"^29.7.0" from jest-runner@29.7.0
+        node_modules/jest-runner
+          jest-runner@"^29.7.0" from @jest/core@29.7.0
+          node_modules/@jest/core
+            @jest/core@"^29.7.0" from jest@29.7.0
+            node_modules/jest
+              dev jest@"^29.7.0" from the root project
+              peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+              node_modules/ts-jest
+                dev ts-jest@"^29.2.6" from the root project
+            @jest/core@"^29.7.0" from jest-cli@29.7.0
+            node_modules/jest-cli
+              jest-cli@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+          jest-runner@"^29.7.0" from jest-config@29.7.0
+          node_modules/jest-config
+            jest-config@"^29.7.0" from @jest/core@29.7.0
+            node_modules/@jest/core
+              @jest/core@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+              @jest/core@"^29.7.0" from jest-cli@29.7.0
+              node_modules/jest-cli
+                jest-cli@"^29.7.0" from jest@29.7.0
+                node_modules/jest
+                  dev jest@"^29.7.0" from the root project
+                  peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                  node_modules/ts-jest
+                    dev ts-jest@"^29.2.6" from the root project
+            jest-config@"^29.7.0" from create-jest@29.7.0
+            node_modules/create-jest
+              create-jest@"^29.7.0" from jest-cli@29.7.0
+              node_modules/jest-cli
+                jest-cli@"^29.7.0" from jest@29.7.0
+                node_modules/jest
+                  dev jest@"^29.7.0" from the root project
+                  peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                  node_modules/ts-jest
+                    dev ts-jest@"^29.2.6" from the root project
+            jest-config@"^29.7.0" from jest-cli@29.7.0
+            node_modules/jest-cli
+              jest-cli@"^29.7.0" from jest@29.7.0
+              node_modules/jest
+                dev jest@"^29.7.0" from the root project
+                peer jest@"^29.0.0 || ^30.0.0" from ts-jest@29.4.15
+                node_modules/ts-jest
+                  dev ts-jest@"^29.2.6" from the root project
+{ node: '>=0.10.0' }

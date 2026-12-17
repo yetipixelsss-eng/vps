@@ -1,0 +1,10 @@
+src/core/storage/storage.service.spec.ts
+src/config/env.config.spec.ts
+src/common/guards/roles.guard.spec.ts
+src/modules/auth/auth.service.spec.ts
+src/modules/health/health.controller.spec.ts
+src/modules/operations/operations.service.spec.ts
+src/modules/cms/cms.service.spec.ts
+src/modules/quotations/quotations.service.spec.ts
+src/modules/orders/orders.service.spec.ts
+src/modules/catalogue/catalogue.service.spec.ts
