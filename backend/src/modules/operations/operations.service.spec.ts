@@ -46,6 +46,18 @@ describe('OperationsService (11-KPI Dashboard & P1 Ops)', () => {
     });
   });
 
+  it.each([
+    ['date-only', '2026-12-08', '2026-12-08T23:59:59.999Z'],
+    ['ISO timestamp', '2026-12-08T00:00:00Z', '2026-12-08T00:00:00.000Z'],
+  ])('normalizes the dashboard to filter when provided as %s', async (_label, to, expectedTo) => {
+    dbMock.query.mockResolvedValueOnce({ rows: [{}] });
+
+    const metrics = await service.getDashboardMetrics({ to });
+
+    expect(dbMock.query.mock.calls[0][1][1]).toEqual(new Date(expectedTo));
+    expect(metrics.period.to).toBe(expectedTo);
+  });
+
   it('requires development record approval before converting to catalogue product', async () => {
     dbMock.query.mockResolvedValueOnce({
       rowCount: 1,
@@ -59,5 +71,60 @@ describe('OperationsService (11-KPI Dashboard & P1 Ops)', () => {
         { id: 'u1', email: 'm@vps.com', fullName: 'M', role: RoleCode.MERCHANDISER, companyId: null },
       ),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  it('paginates development, inspection, and shipment lists while preserving filters', async () => {
+    dbMock.query
+      .mockResolvedValueOnce({ rows: [{ id: 'development-1' }] })
+      .mockResolvedValueOnce({ rows: [{ total: '8' }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'inspection-1' }] })
+      .mockResolvedValueOnce({ rows: [{ total: '2' }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'shipment-1' }] })
+      .mockResolvedValueOnce({ rows: [{ total: '9' }] });
+
+    await expect(service.listDevelopment(2, 4)).resolves.toEqual({
+      items: [{ id: 'development-1' }],
+      total: 8,
+      page: 2,
+      limit: 4,
+    });
+    await expect(service.listInspections('order-1', 2, 4)).resolves.toEqual({
+      items: [{ id: 'inspection-1' }],
+      total: 2,
+      page: 2,
+      limit: 4,
+    });
+    await expect(service.listShipments('order-1', 2, 4)).resolves.toEqual({
+      items: [{ id: 'shipment-1' }],
+      total: 9,
+      page: 2,
+      limit: 4,
+    });
+
+    expect(dbMock.query).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining('LIMIT $1 OFFSET $2'),
+      [4, 4],
+    );
+    expect(dbMock.query).toHaveBeenNthCalledWith(
+      3,
+      expect.stringContaining('i.order_id = $1'),
+      ['order-1', 4, 4],
+    );
+    expect(dbMock.query).toHaveBeenNthCalledWith(
+      4,
+      expect.stringContaining('WHERE i.order_id = $1'),
+      ['order-1'],
+    );
+    expect(dbMock.query).toHaveBeenNthCalledWith(
+      5,
+      expect.stringContaining('s.order_id = $1'),
+      ['order-1', 4, 4],
+    );
+    expect(dbMock.query).toHaveBeenNthCalledWith(
+      6,
+      expect.stringContaining('WHERE s.order_id = $1'),
+      ['order-1'],
+    );
   });
 });

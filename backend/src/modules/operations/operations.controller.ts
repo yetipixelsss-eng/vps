@@ -15,12 +15,14 @@ import {
   CurrentUser,
 } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import {
   ConvertDevToProductDto,
   CreateDevelopmentDto,
   CreateInspectionDto,
   CreateShipmentDto,
   DashboardFilterDto,
+  OperationsOrderListQueryDto,
   UpdateDevelopmentDto,
   UpdateInspectionDto,
   UpdateShipmentDto,
@@ -54,8 +56,8 @@ export class OperationsController {
 
   @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN, RoleCode.MERCHANDISER)
   @Get('development')
-  listDevelopment() {
-    return this.opsService.listDevelopment();
+  listDevelopment(@Query() pagination: PaginationQueryDto) {
+    return this.opsService.listDevelopment(pagination.page, pagination.limit);
   }
 
   @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN, RoleCode.MERCHANDISER)
@@ -92,8 +94,12 @@ export class OperationsController {
 
   @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN, RoleCode.QC_STAFF, RoleCode.MERCHANDISER)
   @Get('inspections')
-  listInspections(@Query('orderId') orderId?: string) {
-    return this.opsService.listInspections(orderId);
+  listInspections(@Query() query: OperationsOrderListQueryDto) {
+    return this.opsService.listInspections(
+      query.orderId,
+      query.page,
+      query.limit,
+    );
   }
 
   @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN, RoleCode.QC_STAFF)
@@ -119,8 +125,12 @@ export class OperationsController {
 
   @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN, RoleCode.LOGISTICS_STAFF, RoleCode.MERCHANDISER)
   @Get('shipments')
-  listShipments(@Query('orderId') orderId?: string) {
-    return this.opsService.listShipments(orderId);
+  listShipments(@Query() query: OperationsOrderListQueryDto) {
+    return this.opsService.listShipments(
+      query.orderId,
+      query.page,
+      query.limit,
+    );
   }
 
   @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN, RoleCode.LOGISTICS_STAFF)

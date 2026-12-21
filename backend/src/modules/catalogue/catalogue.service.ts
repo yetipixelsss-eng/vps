@@ -1,12 +1,14 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { parse } from 'csv-parse/sync';
 import { stringify } from 'csv-stringify/sync';
 import PDFDocument = require('pdfkit');
+import { RoleCode } from '../../common/constants/roles.enum';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { AuditService } from '../../core/audit/audit.service';
 import { DatabaseService } from '../../core/database/database.service';
@@ -15,6 +17,7 @@ import {
   AdminProductQueryDto,
   CreateCategoryDto,
   CreateProductDto,
+  PRODUCT_STATUSES,
   PublicProductQueryDto,
   UpdateCategoryDto,
   UpdateProductDto,
@@ -46,6 +49,27 @@ export class CatalogueService {
       .trim()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
+  }
+
+  private isStatusAdmin(actor: AuthenticatedUser): boolean {
+    return actor.role === RoleCode.SUPER_ADMIN || actor.role === RoleCode.ADMIN;
+  }
+
+  /**
+   * Only Admin / Super Admin may publish or deactivate catalogue items;
+   * merchandising and procurement roles are restricted to Draft / Under Review.
+   */
+  private resolveCreateStatus(
+    requested: string | undefined,
+    actor: AuthenticatedUser,
+  ): (typeof PRODUCT_STATUSES)[number] {
+    const normalized = requested?.trim();
+    if (this.isStatusAdmin(actor)) {
+      return PRODUCT_STATUSES.includes(normalized as (typeof PRODUCT_STATUSES)[number])
+        ? (normalized as (typeof PRODUCT_STATUSES)[number])
+        : 'Draft';
+    }
+    return normalized === 'Under Review' ? 'Under Review' : 'Draft';
   }
 
   private sortClause(sort?: string): string {
@@ -417,7 +441,7 @@ export class CatalogueService {
           dto.dimensionUnit ?? null,
           dto.weight ?? null,
           dto.moq ?? null,
-          dto.status ?? 'Draft',
+          this.resolveCreateStatus(dto.status, actor),
           dto.isFeatured ?? false,
           dto.seoTitle ?? dto.name.trim(),
           dto.seoDescription ?? dto.shortDescription ?? null,
@@ -479,18 +503,17 @@ export class CatalogueService {
            dimension_unit = COALESCE($12, dimension_unit),
            weight = COALESCE($13, weight),
            moq = COALESCE($14, moq),
-           status = COALESCE($15, status),
-           is_featured = COALESCE($16, is_featured),
-           seo_title = COALESCE($17, seo_title),
-           seo_description = COALESCE($18, seo_description),
-           supplier_id = COALESCE($19, supplier_id),
-           supplier_reference = COALESCE($20, supplier_reference),
-           source_cost = COALESCE($21, source_cost),
-           source_currency = COALESCE($22, source_currency),
-           internal_margin = COALESCE($23, internal_margin),
-           internal_remarks = COALESCE($24, internal_remarks),
+           is_featured = COALESCE($15, is_featured),
+           seo_title = COALESCE($16, seo_title),
+           seo_description = COALESCE($17, seo_description),
+           supplier_id = COALESCE($18, supplier_id),
+           supplier_reference = COALESCE($19, supplier_reference),
+           source_cost = COALESCE($20, source_cost),
+           source_currency = COALESCE($21, source_currency),
+           internal_margin = COALESCE($22, internal_margin),
+           internal_remarks = COALESCE($23, internal_remarks),
            updated_at = NOW()
-       WHERE id = $25
+       WHERE id = $24
        RETURNING *`,
       [
         dto.name ?? null,
@@ -507,7 +530,6 @@ export class CatalogueService {
         dto.dimensionUnit ?? null,
         dto.weight ?? null,
         dto.moq ?? null,
-        dto.status ?? null,
         dto.isFeatured ?? null,
         dto.seoTitle ?? null,
         dto.seoDescription ?? null,
@@ -528,6 +550,40 @@ export class CatalogueService {
       action: 'PRODUCT_UPDATED',
       entityType: 'product',
       entityId: id,
+      ipAddress,
+    });
+
+    const [withImages] = await this.attachImages(res.rows);
+    return withImages;
+  }
+
+  async updateProductStatus(
+    id: string,
+    status: (typeof PRODUCT_STATUSES)[number],
+    actor: AuthenticatedUser,
+    ipAddress?: string,
+  ) {
+    if (!this.isStatusAdmin(actor)) {
+      throw new ForbiddenException('Only Admin or Super Admin can change product publication status');
+    }
+
+    const res = await this.db.query(
+      `UPDATE products
+       SET status = $1,
+           updated_at = NOW()
+       WHERE id = $2
+       RETURNING *`,
+      [status, id],
+    );
+    if (res.rowCount === 0) throw new NotFoundException('Product not found');
+
+    await this.audit.log({
+      actorUserId: actor.id,
+      actorRole: actor.role,
+      action: 'PRODUCT_STATUS_UPDATED',
+      entityType: 'product',
+      entityId: id,
+      metadata: { status },
       ipAddress,
     });
 
@@ -602,13 +658,19 @@ export class CatalogueService {
       catMap.set(c.name.toLowerCase(), c.id);
     }
 
+    const isAdmin = this.isStatusAdmin(actor);
     let upserted = 0;
     await this.db.transaction(async (client) => {
       for (const row of rows) {
         const sku = (row.vps_sku || row.sku || '').trim().toUpperCase();
         const name = (row.name || row.product_name || '').trim();
-        const catKey = (row.category || row.category_slug || 'other').trim().toLowerCase();
-        const categoryId = catMap.get(catKey) || catMap.get('other');
+        const categoryValue = (
+          row.category?.trim() ||
+          row.category_slug?.trim() ||
+          ''
+        ).toLowerCase();
+        const catKey = categoryValue || 'other';
+        const categoryId = catMap.get(catKey);
 
         if (!sku || !name || !categoryId) {
           throw new BadRequestException(
@@ -616,8 +678,22 @@ export class CatalogueService {
           );
         }
 
+        const requestedStatus = (row.status || '').trim();
+        if (
+          requestedStatus &&
+          !PRODUCT_STATUSES.includes(requestedStatus as (typeof PRODUCT_STATUSES)[number])
+        ) {
+          throw new BadRequestException(
+            `Invalid product status "${requestedStatus}" in CSV row ${upserted + 1}`,
+          );
+        }
+        const insertStatus = this.resolveCreateStatus(requestedStatus, actor);
+        const allowUpdateStatus =
+          isAdmin &&
+          PRODUCT_STATUSES.includes(requestedStatus as (typeof PRODUCT_STATUSES)[number]);
+
         const slug = this.toSlug(`${name}-${sku}`);
-        await client.query(
+        const result = await client.query(
           `INSERT INTO products (
             vps_sku, slug, name, category_id, short_description, material, finish, colour,
             moq, status, source_cost, internal_remarks
@@ -625,14 +701,15 @@ export class CatalogueService {
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
           ON CONFLICT (vps_sku) DO UPDATE SET
             name = EXCLUDED.name,
-            category_id = EXCLUDED.category_id,
             short_description = COALESCE(EXCLUDED.short_description, products.short_description),
             material = COALESCE(EXCLUDED.material, products.material),
             finish = COALESCE(EXCLUDED.finish, products.finish),
             colour = COALESCE(EXCLUDED.colour, products.colour),
             moq = COALESCE(EXCLUDED.moq, products.moq),
-            status = COALESCE(EXCLUDED.status, products.status),
-            updated_at = NOW()`,
+            status = CASE WHEN $13 THEN EXCLUDED.status ELSE products.status END,
+            updated_at = NOW()
+          WHERE products.category_id = EXCLUDED.category_id
+          RETURNING id`,
           [
             sku,
             slug,
@@ -643,11 +720,17 @@ export class CatalogueService {
             row.finish || null,
             row.colour || null,
             row.moq ? Number(row.moq) : null,
-            row.status || 'Draft',
+            insertStatus,
             row.source_cost ? Number(row.source_cost) : null,
             row.internal_remarks || null,
+            allowUpdateStatus,
           ],
         );
+        if (result.rowCount === 0) {
+          throw new ConflictException(
+            `Product SKU "${sku}" already belongs to a different category`,
+          );
+        }
         upserted++;
       }
     });
@@ -673,6 +756,6 @@ export class CatalogueService {
        ORDER BY p.created_at DESC`,
     );
 
-    return stringify(res.rows, { header: true });
+    return stringify(res.rows, { header: true, escape_formulas: true });
   }
 }

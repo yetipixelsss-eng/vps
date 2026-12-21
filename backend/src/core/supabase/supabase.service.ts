@@ -10,14 +10,20 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 export class SupabaseService {
   private readonly logger = new Logger(SupabaseService.name);
   private readonly client: SupabaseClient<any, any, any> | null = null;
-  private readonly bucket: string;
+  private readonly publicBucket: string;
+  private readonly privateBucket: string;
   private readonly schema: string;
 
   constructor(private readonly config: ConfigService) {
     const url = this.config.get<string>('SUPABASE_URL')?.trim();
     const serviceRoleKey = this.config.get<string>('SUPABASE_SERVICE_ROLE_KEY')?.trim();
 
-    this.bucket = this.config.get<string>('SUPABASE_STORAGE_BUCKET', 'vps-assets');
+    this.publicBucket =
+      this.config.get<string>('SUPABASE_PUBLIC_BUCKET')?.trim() ||
+      this.config.get<string>('SUPABASE_STORAGE_BUCKET', 'vps-public-assets').trim();
+    this.privateBucket = this.config
+      .get<string>('SUPABASE_PRIVATE_BUCKET', 'vps-private-docs')
+      .trim();
     this.schema = (this.config.get<string>('DATABASE_SCHEMA') || 'public').trim();
 
     if (url && serviceRoleKey) {
@@ -26,7 +32,7 @@ export class SupabaseService {
         auth: { autoRefreshToken: false, persistSession: false },
       });
       this.logger.log(
-        `Supabase client initialized (schema: ${this.schema}, bucket: ${this.bucket})`,
+        `Supabase client initialized (schema: ${this.schema}, publicBucket: ${this.publicBucket}, privateBucket: ${this.privateBucket})`,
       );
     } else {
       this.logger.warn(
@@ -49,7 +55,15 @@ export class SupabaseService {
   }
 
   getDefaultBucket(): string {
-    return this.bucket;
+    return this.publicBucket;
+  }
+
+  getPublicBucket(): string {
+    return this.publicBucket;
+  }
+
+  getPrivateBucket(): string {
+    return this.privateBucket;
   }
 
   getSchema(): string {

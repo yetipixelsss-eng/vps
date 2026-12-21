@@ -14,6 +14,7 @@ import {
   ResolveIpComplaintDto,
   SubmitContactDto,
   SubmitIpComplaintDto,
+  UpdateContactEnquiryDto,
   UpdateCmsPageDto,
 } from './dto/cms.dto';
 
@@ -98,7 +99,7 @@ export class CmsService {
 
   getRobotsTxt(): string {
     const baseUrl = this.config.get<string>('FRONTEND_URL', 'https://vps-sourcing.com').replace(/\/$/, '');
-    return `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /portal/\nSitemap: ${baseUrl}/api/v1/cms/sitemap.xml\n`;
+    return `User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /crm/\nDisallow: /portal/\nSitemap: ${baseUrl}/api/v1/cms/sitemap.xml\n`;
   }
 
   async submitContact(dto: SubmitContactDto) {
@@ -119,47 +120,110 @@ export class CmsService {
     return { message: 'Enquiry submitted successfully', ...res.rows[0] };
   }
 
-  async submitIpComplaint(dto: SubmitIpComplaintDto) {
-    const year = new Date().getUTCFullYear();
-    const countRes = await this.db.query<{ next_num: string }>(
-      `SELECT COALESCE(MAX(CAST(SPLIT_PART(complaint_number, '-', 3) AS INT)), 0) + 1 AS next_num
-       FROM ip_complaints WHERE complaint_number LIKE $1`,
-      [`IPC-${year}-%`],
-    );
-    const num = Number(countRes.rows[0]?.next_num || 1);
-    const complaintNumber = `IPC-${year}-${String(num).padStart(4, '0')}`;
+  async listContactEnquiries(status?: string, page = 1, limit = 20) {
+    const params: unknown[] = [];
+    const where = status ? (params.push(status), 'WHERE status = $1') : '';
+    const offset = (page - 1) * limit;
+    const [itemsRes, countRes] = await Promise.all([
+      this.db.query(
+        `SELECT id, full_name, company_name, email, phone, country, subject,
+                message, status, created_at
+         FROM contact_enquiries ${where}
+         ORDER BY created_at DESC, id DESC
+         LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+        [...params, limit, offset],
+      ),
+      this.db.query<{ total: string }>(
+        `SELECT COUNT(*) AS total FROM contact_enquiries ${where}`,
+        params,
+      ),
+    ]);
 
-    const res = await this.db.query(
-      `INSERT INTO ip_complaints (
-        complaint_number, product_id, product_reference, complainant_name,
-        complainant_email, complainant_company, description, evidence_files
-      )
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)
-      RETURNING id, complaint_number, status, created_at`,
-      [
-        complaintNumber,
-        dto.productId ?? null,
-        dto.productReference.trim(),
-        dto.complainantName.trim(),
-        dto.complainantEmail.trim().toLowerCase(),
-        dto.complainantCompany ?? null,
-        dto.description.trim(),
-        JSON.stringify(dto.evidenceFiles ?? []),
-      ],
+    return {
+      items: itemsRes.rows,
+      total: Number(countRes.rows[0].total),
+      page,
+      limit,
+    };
+  }
+
+  async updateContactEnquiry(
+    id: string,
+    dto: UpdateContactEnquiryDto,
+    actor: AuthenticatedUser,
+  ) {
+    const res = await this.db.query<{
+      id: string;
+      status: string;
+      created_at: Date;
+    }>(
+      `UPDATE contact_enquiries
+       SET status = $1
+       WHERE id = $2
+       RETURNING id, status, created_at`,
+      [dto.status, id],
     );
+    if (res.rowCount === 0) throw new NotFoundException('Contact enquiry not found');
+
+    await this.audit.log({
+      actorUserId: actor.id,
+      actorRole: actor.role,
+      action: 'CONTACT_ENQUIRY_STATUS_UPDATED',
+      entityType: 'contact_enquiry',
+      entityId: id,
+      metadata: { status: dto.status },
+    });
+
+    return res.rows[0];
+  }
+
+  async submitIpComplaint(dto: SubmitIpComplaintDto) {
+    const res = await this.db.transaction(async (client) => {
+      const year = new Date().getUTCFullYear();
+      const num = await this.db.nextDocumentSequence(client, 'IPC', year);
+      const complaintNumber = `IPC-${year}-${String(num).padStart(4, '0')}`;
+
+      return client.query(
+        `INSERT INTO ip_complaints (
+          complaint_number, product_id, product_reference, complainant_name,
+          complainant_email, complainant_company, description, evidence_files
+        )
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)
+        RETURNING id, complaint_number, status, created_at`,
+        [
+          complaintNumber,
+          dto.productId ?? null,
+          dto.productReference.trim(),
+          dto.complainantName.trim(),
+          dto.complainantEmail.trim().toLowerCase(),
+          dto.complainantCompany ?? null,
+          dto.description.trim(),
+          JSON.stringify(dto.evidenceFiles ?? []),
+        ],
+      );
+    });
     return res.rows[0];
   }
 
   // ---------- Admin CMS, Redirects & IP Investigation ----------
 
-  async listAdminPages(pageType?: string) {
+  async listAdminPages(pageType?: string, page = 1, limit = 20) {
     const params: unknown[] = [];
     const where = pageType ? (params.push(pageType), 'WHERE page_type = $1') : '';
-    const res = await this.db.query(
-      `SELECT * FROM cms_pages ${where} ORDER BY updated_at DESC`,
-      params,
-    );
-    return res.rows;
+    const offset = (page - 1) * limit;
+    const [itemsRes, countRes] = await Promise.all([
+      this.db.query(
+        `SELECT * FROM cms_pages ${where}
+         ORDER BY updated_at DESC, id DESC
+         LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+        [...params, limit, offset],
+      ),
+      this.db.query<{ total: string }>(
+        `SELECT COUNT(*) AS total FROM cms_pages ${where}`,
+        params,
+      ),
+    ]);
+    return { items: itemsRes.rows, total: Number(countRes.rows[0].total), page, limit };
   }
 
   async createPage(dto: CreateCmsPageDto, actor: AuthenticatedUser) {
@@ -304,9 +368,18 @@ export class CmsService {
     return res.rows[0];
   }
 
-  async listIpComplaints() {
-    const res = await this.db.query('SELECT * FROM ip_complaints ORDER BY created_at DESC');
-    return res.rows;
+  async listIpComplaints(page = 1, limit = 20) {
+    const offset = (page - 1) * limit;
+    const [itemsRes, countRes] = await Promise.all([
+      this.db.query(
+        `SELECT * FROM ip_complaints
+         ORDER BY created_at DESC, id DESC
+         LIMIT $1 OFFSET $2`,
+        [limit, offset],
+      ),
+      this.db.query<{ total: string }>('SELECT COUNT(*) AS total FROM ip_complaints'),
+    ]);
+    return { items: itemsRes.rows, total: Number(countRes.rows[0].total), page, limit };
   }
 
   async resolveIpComplaint(

@@ -62,9 +62,13 @@ async function run() {
     throw new Error(`Invalid DATABASE_SCHEMA "${schema}"`);
   }
 
+  const caCert = process.env.DATABASE_CA_CERT?.replace(/\\n/g, '\n').trim();
   const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
-    ssl: process.env.DATABASE_SSL !== 'false' ? { rejectUnauthorized: false } : false,
+    ssl:
+      process.env.DATABASE_SSL !== 'false'
+        ? { rejectUnauthorized: true, ...(caCert ? { ca: caCert } : {}) }
+        : false,
   });
 
   const client = await pool.connect();
@@ -72,34 +76,37 @@ async function run() {
     if (schema !== 'public') {
       await client.query(`CREATE SCHEMA IF NOT EXISTS "${schema}"`);
     }
-    await client.query(`SET search_path TO "${schema}", public`);
 
     await client.query(`
-      CREATE TABLE IF NOT EXISTS schema_migrations (
+      CREATE TABLE IF NOT EXISTS "${schema}".schema_migrations (
         filename   TEXT PRIMARY KEY,
         applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      );
+      )
     `);
 
     const migrationsDir = path.resolve(__dirname, '../supabase/migrations');
     const files = fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort();
 
     for (const file of files) {
-      const existing = await client.query(
-        'SELECT 1 FROM schema_migrations WHERE filename = $1',
-        [file],
-      );
-      if (existing.rowCount > 0) {
-        console.log(`Skipping already applied migration: ${file}`);
-        continue;
-      }
-
       const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
       await client.query('BEGIN');
       try {
         await client.query(`SET LOCAL search_path TO "${schema}", public`);
+        const existing = await client.query(
+          `SELECT 1 FROM "${schema}".schema_migrations WHERE filename = $1`,
+          [file],
+        );
+        if (existing.rowCount > 0) {
+          await client.query('COMMIT');
+          console.log(`Skipping already applied migration: ${file}`);
+          continue;
+        }
+
         await client.query(sql);
-        await client.query('INSERT INTO schema_migrations (filename) VALUES ($1)', [file]);
+        await client.query(
+          `INSERT INTO "${schema}".schema_migrations (filename) VALUES ($1)`,
+          [file],
+        );
         await client.query('COMMIT');
         console.log(`Applied migration (${schema}): ${file}`);
       } catch (err) {
@@ -110,12 +117,22 @@ async function run() {
 
     if (shouldSeed) {
       const seedPath = path.resolve(__dirname, '../supabase/seed.sql');
-      if (fs.existsSync(seedPath)) {
-        const seedSql = fs.readFileSync(seedPath, 'utf8');
-        await client.query(seedSql);
+      const seedSql = fs.existsSync(seedPath)
+        ? fs.readFileSync(seedPath, 'utf8')
+        : null;
+      await client.query('BEGIN');
+      try {
+        await client.query(`SET LOCAL search_path TO "${schema}", public`);
+        if (seedSql) await client.query(seedSql);
+        await seedDefaultAccounts(client);
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      }
+      if (seedSql) {
         console.log(`Applied idempotent seed (${schema}): supabase/seed.sql`);
       }
-      await seedDefaultAccounts(client);
       console.log('Verified default internal company & Super Admin account');
     }
   } finally {

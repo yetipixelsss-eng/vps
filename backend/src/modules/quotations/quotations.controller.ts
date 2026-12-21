@@ -36,8 +36,15 @@ export class QuotationsController {
   @Roles(RoleCode.BUYER)
   @Get('my')
   @ApiOperation({ summary: 'List quotations issued to logged-in buyer company' })
-  listMy(@CurrentUser() buyer: AuthenticatedUser) {
-    return this.quotationsService.listBuyerQuotations(buyer);
+  listMy(
+    @CurrentUser() buyer: AuthenticatedUser,
+    @Query() pagination: PaginationQueryDto,
+  ) {
+    return this.quotationsService.listBuyerQuotations(
+      buyer,
+      pagination.page,
+      pagination.limit,
+    );
   }
 
   @Roles(RoleCode.BUYER)

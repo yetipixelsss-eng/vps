@@ -13,6 +13,16 @@ export interface NotifyPayload {
   entityId?: string;
 }
 
+export type NotificationContent = Omit<
+  NotifyPayload,
+  'recipientUserId' | 'recipientEmail'
+>;
+
+interface NotificationRecipient {
+  id: string;
+  email: string;
+}
+
 /**
  * Renders editable notification templates, persists in-platform notifications,
  * and sends SMTP emails when MAIL_ENABLED=true (BRD §17).
@@ -47,9 +57,33 @@ export class MailService {
     }
   }
 
-  private render(template: string, vars: Record<string, string | number> = {}): string {
+  private render(
+    template: string,
+    vars: Record<string, string | number> = {},
+    escapeHtml = false,
+  ): string {
     return template.replace(/\{\{(\w+)\}\}/g, (_, k) =>
-      vars[k] !== undefined ? String(vars[k]) : `{{${k}}}`,
+      vars[k] !== undefined
+        ? escapeHtml
+          ? String(vars[k]).replace(/[&<>"']/g, (char) => {
+              const entities: Record<string, string> = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;',
+              };
+              return entities[char];
+            })
+          : String(vars[k])
+        : `{{${k}}}`,
+    );
+  }
+
+  private logDispatchFailure(err: unknown): void {
+    this.logger.error(
+      'Notification dispatch failed',
+      err instanceof Error ? err.stack : err,
     );
   }
 
@@ -65,7 +99,9 @@ export class MailService {
 
       const tpl = tplRes.rows[0];
       const subject = tpl ? this.render(tpl.subject, payload.variables) : payload.title;
-      const bodyHtml = tpl ? this.render(tpl.body_html, payload.variables) : payload.title;
+      const bodyHtml = tpl
+        ? this.render(tpl.body_html, payload.variables, true)
+        : this.render(payload.title, payload.variables, true);
 
       if (payload.recipientUserId) {
         await this.db.query(
@@ -95,16 +131,106 @@ export class MailService {
         }
       }
     } catch (err) {
-      this.logger.error('Notification dispatch failed', err instanceof Error ? err.stack : err);
+      this.logDispatchFailure(err);
     }
   }
 
-  async listMyNotifications(userId: string) {
-    const res = await this.db.query(
-      `SELECT * FROM notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT 50`,
-      [userId],
-    );
-    return res.rows;
+  async dispatchToUser(
+    userId: string,
+    payload: NotificationContent,
+  ): Promise<void> {
+    try {
+      const res = await this.db.query<NotificationRecipient>(
+        `SELECT id, email
+         FROM users
+         WHERE id = $1 AND is_active = true AND is_approved = true
+         LIMIT 1`,
+        [userId],
+      );
+      await Promise.all(
+        res.rows.map((recipient) =>
+          this.dispatch({
+            ...payload,
+            recipientUserId: recipient.id,
+            recipientEmail: recipient.email,
+          }),
+        ),
+      );
+    } catch (err) {
+      this.logDispatchFailure(err);
+    }
+  }
+
+  async dispatchToBuyerCompany(
+    companyId: string,
+    payload: NotificationContent,
+  ): Promise<void> {
+    try {
+      const res = await this.db.query<NotificationRecipient>(
+        `SELECT u.id, u.email
+         FROM users u
+         JOIN roles r ON r.id = u.role_id
+         WHERE u.company_id = $1
+           AND r.code = 'buyer'
+           AND u.is_active = true
+           AND u.is_approved = true
+           AND u.email_verified = true`,
+        [companyId],
+      );
+      await Promise.all(
+        res.rows.map((recipient) =>
+          this.dispatch({
+            ...payload,
+            recipientUserId: recipient.id,
+            recipientEmail: recipient.email,
+          }),
+        ),
+      );
+    } catch (err) {
+      this.logDispatchFailure(err);
+    }
+  }
+
+  async dispatchToInternalTeam(payload: NotificationContent): Promise<void> {
+    try {
+      const res = await this.db.query<NotificationRecipient>(
+        `SELECT u.id, u.email
+         FROM users u
+         JOIN roles r ON r.id = u.role_id
+         WHERE r.code IN ('super_admin', 'admin', 'sales_manager', 'procurement_manager', 'merchandiser')
+           AND u.is_active = true
+           AND u.is_approved = true`,
+      );
+      await Promise.all(
+        res.rows.map((recipient) =>
+          this.dispatch({
+            ...payload,
+            recipientUserId: recipient.id,
+            recipientEmail: recipient.email,
+          }),
+        ),
+      );
+    } catch (err) {
+      this.logDispatchFailure(err);
+    }
+  }
+
+  async listMyNotifications(userId: string, page = 1, limit = 20) {
+    const offset = (page - 1) * limit;
+    const [itemsRes, countRes] = await Promise.all([
+      this.db.query(
+        `SELECT * FROM notifications
+         WHERE user_id = $1
+         ORDER BY created_at DESC, id DESC
+         LIMIT $2 OFFSET $3`,
+        [userId, limit, offset],
+      ),
+      this.db.query<{ total: string }>(
+        'SELECT COUNT(*) AS total FROM notifications WHERE user_id = $1',
+        [userId],
+      ),
+    ]);
+    return { items: itemsRes.rows, total: Number(countRes.rows[0].total), page, limit };
   }
 
   async markRead(notificationId: string, userId: string) {

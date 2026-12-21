@@ -37,8 +37,15 @@ export class OrdersController {
   @Roles(RoleCode.BUYER)
   @Get('my')
   @ApiOperation({ summary: 'List confirmed orders for logged-in buyer company' })
-  listMy(@CurrentUser() buyer: AuthenticatedUser) {
-    return this.ordersService.listBuyerOrders(buyer);
+  listMy(
+    @CurrentUser() buyer: AuthenticatedUser,
+    @Query() pagination: PaginationQueryDto,
+  ) {
+    return this.ordersService.listBuyerOrders(
+      buyer,
+      pagination.page,
+      pagination.limit,
+    );
   }
 
   @Roles(RoleCode.BUYER)

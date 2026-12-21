@@ -31,6 +31,7 @@ import {
 } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { getMaxUploadBytes } from '../../core/storage/storage.service';
 import { CatalogueService } from './catalogue.service';
 import {
   AddProductImageDto,
@@ -157,7 +158,11 @@ export class CatalogueController {
   @ApiBearerAuth()
   @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN, RoleCode.MERCHANDISER, RoleCode.PROCUREMENT_MANAGER)
   @Post('admin/products/import-csv')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: getMaxUploadBytes(), files: 1 },
+    }),
+  )
   @ApiConsumes('multipart/form-data')
   @ApiBody({
     schema: {
@@ -210,7 +215,7 @@ export class CatalogueController {
     @CurrentUser() actor: AuthenticatedUser,
     @Req() req: Request,
   ) {
-    return this.catalogueService.updateProduct(id, { status: dto.status }, actor, req.ip);
+    return this.catalogueService.updateProductStatus(id, dto.status, actor, req.ip);
   }
 
   @ApiBearerAuth()

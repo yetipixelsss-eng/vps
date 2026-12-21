@@ -20,6 +20,7 @@ import { OrdersModule } from './modules/orders/orders.module';
 import { QuotationsModule } from './modules/quotations/quotations.module';
 import { RfqsModule } from './modules/rfqs/rfqs.module';
 import { SuppliersModule } from './modules/suppliers/suppliers.module';
+import { SystemSettingsModule } from './modules/system-settings/system-settings.module';
 import { UsersModule } from './modules/users/users.module';
 
 /**
@@ -51,6 +52,7 @@ import { UsersModule } from './modules/users/users.module';
     AuthModule,
     UsersModule,
     SuppliersModule,
+    SystemSettingsModule,
     CatalogueModule,
     BuyersModule,
     RfqsModule,

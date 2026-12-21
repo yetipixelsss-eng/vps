@@ -1,11 +1,14 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { PoolClient } from 'pg';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { AuditService } from '../../core/audit/audit.service';
 import { DatabaseService } from '../../core/database/database.service';
+import { MailService } from '../../core/mail/mail.service';
 import {
   AttachOrderDocumentDto,
   BUYER_VISIBLE_ORDER_STATUSES,
@@ -18,19 +21,12 @@ export class OrdersService {
   constructor(
     private readonly db: DatabaseService,
     private readonly audit: AuditService,
+    private readonly mail: MailService,
   ) {}
 
-  private async nextOrderNumber(client: {
-    query: (sql: string, params?: unknown[]) => Promise<{ rows: any[] }>;
-  }): Promise<string> {
+  private async nextOrderNumber(client: PoolClient): Promise<string> {
     const year = new Date().getUTCFullYear();
-    const res = await client.query(
-      `SELECT COALESCE(MAX(CAST(SPLIT_PART(order_number, '-', 3) AS INT)), 0) + 1 AS next_num
-       FROM orders
-       WHERE order_number LIKE $1`,
-      [`ORD-${year}-%`],
-    );
-    const num = Number(res.rows[0]?.next_num || 1);
+    const num = await this.db.nextDocumentSequence(client, 'ORD', year);
     return `ORD-${year}-${String(num).padStart(4, '0')}`;
   }
 
@@ -61,42 +57,58 @@ export class OrdersService {
       }
     }
 
-    const qRes = await this.db.query<any>(
-      'SELECT * FROM quotations WHERE id = $1 LIMIT 1',
-      [dto.quotationId],
-    );
-    if (qRes.rowCount === 0) throw new NotFoundException('Quotation not found');
-    const quotation = qRes.rows[0];
-
-    if (!['Accepted', 'Partially Accepted'].includes(quotation.status)) {
-      throw new BadRequestException(
-        `Quotation must be Accepted or Partially Accepted before creating an order (current: ${quotation.status})`,
-      );
-    }
-
-    const vRes = await this.db.query<{ id: string }>(
-      `SELECT id FROM quotation_versions WHERE quotation_id = $1 AND version_number = $2 LIMIT 1`,
-      [quotation.id, quotation.current_version],
-    );
-    const versionId = vRes.rows[0]?.id;
-    if (!versionId) throw new NotFoundException('Active quotation version not found');
-
-    const itemsRes = await this.db.query<any>(
-      `SELECT * FROM quotation_items
-       WHERE quotation_version_id = $1 AND buyer_decision = 'Approved'
-       ORDER BY line_number ASC`,
-      [versionId],
-    );
-    if (itemsRes.rowCount === 0) {
-      throw new BadRequestException('No buyer-approved line items found on this quotation');
-    }
-
     const allocMap = new Map<string, string | null>();
     for (const a of dto.supplierAllocations ?? []) {
       allocMap.set(a.quotationItemId, a.supplierId ?? null);
     }
 
-    const orderId = await this.db.transaction(async (client) => {
+    const createdOrder = await this.db.transaction(async (client) => {
+      const qRes = await client.query<any>(
+        'SELECT * FROM quotations WHERE id = $1 FOR UPDATE',
+        [dto.quotationId],
+      );
+      if (qRes.rowCount === 0) throw new NotFoundException('Quotation not found');
+      const quotation = qRes.rows[0];
+
+      const existingOrderRes = await client.query<{
+        id: string;
+        idempotency_key: string | null;
+      }>(
+        'SELECT id, idempotency_key FROM orders WHERE quotation_id = $1 LIMIT 1',
+        [quotation.id],
+      );
+      if ((existingOrderRes.rowCount ?? 0) > 0) {
+        const existingOrder = existingOrderRes.rows[0];
+        if (idemKey && existingOrder.idempotency_key === idemKey) {
+          return { id: existingOrder.id, alreadyExists: true as const };
+        }
+        throw new ConflictException('An order already exists for this quotation');
+      }
+
+      if (!['Accepted', 'Partially Accepted'].includes(quotation.status)) {
+        throw new BadRequestException(
+          `Quotation must be Accepted or Partially Accepted before creating an order (current: ${quotation.status})`,
+        );
+      }
+
+      const vRes = await client.query<{ id: string }>(
+        `SELECT id FROM quotation_versions
+         WHERE quotation_id = $1 AND version_number = $2 LIMIT 1`,
+        [quotation.id, quotation.current_version],
+      );
+      const versionId = vRes.rows[0]?.id;
+      if (!versionId) throw new NotFoundException('Active quotation version not found');
+
+      const itemsRes = await client.query<any>(
+        `SELECT * FROM quotation_items
+         WHERE quotation_version_id = $1 AND buyer_decision = 'Approved'
+         ORDER BY line_number ASC`,
+        [versionId],
+      );
+      if (itemsRes.rowCount === 0) {
+        throw new BadRequestException('No buyer-approved line items found on this quotation');
+      }
+
       const orderNumber = await this.nextOrderNumber(client);
       const ordRes = await client.query<{ id: string }>(
         `INSERT INTO orders (
@@ -167,20 +179,38 @@ export class OrdersService {
         );
       }
 
-      return newOrderId;
+      return { id: newOrderId, orderNumber, quotation, alreadyExists: false as const };
     });
+
+    if (createdOrder.alreadyExists) {
+      return this.getAdminOrder(createdOrder.id);
+    }
 
     await this.audit.log({
       actorUserId: actor.id,
       actorRole: actor.role,
       action: 'ORDER_CONFIRMED',
       entityType: 'order',
-      entityId: orderId,
-      metadata: { quotationId: dto.quotationId, buyerPoReference: dto.buyerPoReference },
+      entityId: createdOrder.id,
+      metadata: {
+        quotationId: dto.quotationId,
+        buyerPoReference: dto.buyerPoReference,
+      },
       ipAddress,
     });
 
-    return this.getAdminOrder(orderId);
+    await this.mail.dispatchToBuyerCompany(createdOrder.quotation.buyer_company_id, {
+      triggerKey: 'order_confirmed',
+      title: `Order ${createdOrder.orderNumber} confirmed`,
+      variables: {
+        orderNumber: createdOrder.orderNumber,
+        buyerPoReference: dto.buyerPoReference,
+      },
+      entityType: 'order',
+      entityId: createdOrder.id,
+    });
+
+    return this.getAdminOrder(createdOrder.id);
   }
 
   // ---------- Internal CRM Order Execution ----------
@@ -257,7 +287,14 @@ export class OrdersService {
     actor: AuthenticatedUser,
     ipAddress?: string,
   ) {
-    const existing = await this.db.query('SELECT id FROM orders WHERE id = $1 LIMIT 1', [id]);
+    const existing = await this.db.query<{
+      id: string;
+      order_number: string;
+      buyer_company_id: string;
+    }>(
+      'SELECT id, order_number, buyer_company_id FROM orders WHERE id = $1 LIMIT 1',
+      [id],
+    );
     if (existing.rowCount === 0) throw new NotFoundException('Order not found');
 
     const isBuyerVisible =
@@ -291,6 +328,19 @@ export class OrdersService {
       metadata: { status: dto.status, isBuyerVisible },
       ipAddress,
     });
+
+    if (isBuyerVisible) {
+      await this.mail.dispatchToBuyerCompany(existing.rows[0].buyer_company_id, {
+        triggerKey: 'order_milestone_updated',
+        title: `Order ${existing.rows[0].order_number} milestone updated`,
+        variables: {
+          orderNumber: existing.rows[0].order_number,
+          milestone: dto.milestoneTitle || dto.status,
+        },
+        entityType: 'order',
+        entityId: id,
+      });
+    }
 
     return this.getAdminOrder(id);
   }
@@ -331,20 +381,28 @@ export class OrdersService {
 
   // ---------- Buyer Portal Order Tracking (Strictly Authorized Data Only) ----------
 
-  async listBuyerOrders(buyer: AuthenticatedUser) {
-    if (!buyer.companyId) return [];
-    const res = await this.db.query(
-      `SELECT o.id, o.order_number, o.buyer_po_reference, o.order_date,
-              o.production_deadline, o.delivery_destination, o.incoterms,
-              o.payment_terms, o.currency, o.status, o.created_at, o.updated_at,
-              q.quotation_number
-       FROM orders o
-       JOIN quotations q ON q.id = o.quotation_id
-       WHERE o.buyer_company_id = $1
-       ORDER BY o.created_at DESC`,
-      [buyer.companyId],
-    );
-    return res.rows;
+  async listBuyerOrders(buyer: AuthenticatedUser, page = 1, limit = 20) {
+    if (!buyer.companyId) return { items: [], total: 0, page, limit };
+    const offset = (page - 1) * limit;
+    const [itemsRes, countRes] = await Promise.all([
+      this.db.query(
+        `SELECT o.id, o.order_number, o.buyer_po_reference, o.order_date,
+                o.production_deadline, o.delivery_destination, o.incoterms,
+                o.payment_terms, o.currency, o.status, o.created_at, o.updated_at,
+                q.quotation_number
+         FROM orders o
+         JOIN quotations q ON q.id = o.quotation_id
+         WHERE o.buyer_company_id = $1
+         ORDER BY o.created_at DESC, o.id DESC
+         LIMIT $2 OFFSET $3`,
+        [buyer.companyId, limit, offset],
+      ),
+      this.db.query<{ total: string }>(
+        'SELECT COUNT(*) AS total FROM orders WHERE buyer_company_id = $1',
+        [buyer.companyId],
+      ),
+    ]);
+    return { items: itemsRes.rows, total: Number(countRes.rows[0].total), page, limit };
   }
 
   async getBuyerOrder(id: string, buyer: AuthenticatedUser) {

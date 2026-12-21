@@ -12,6 +12,7 @@ import {
   IsString,
   IsUUID,
 } from 'class-validator';
+import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
 
 export const CMS_PAGE_TYPES = [
   'page',
@@ -20,6 +21,28 @@ export const CMS_PAGE_TYPES = [
   'legal',
   'country_landing',
 ] as const;
+
+export class CmsPageListQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional()
+  @IsString()
+  @IsOptional()
+  pageType?: string;
+}
+
+export const CONTACT_ENQUIRY_STATUSES = ['New', 'In Progress', 'Closed'] as const;
+
+export class ContactEnquiryListQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ enum: CONTACT_ENQUIRY_STATUSES })
+  @IsIn(CONTACT_ENQUIRY_STATUSES)
+  @IsOptional()
+  status?: (typeof CONTACT_ENQUIRY_STATUSES)[number];
+}
+
+export class UpdateContactEnquiryDto {
+  @ApiProperty({ enum: CONTACT_ENQUIRY_STATUSES })
+  @IsIn(CONTACT_ENQUIRY_STATUSES)
+  status: (typeof CONTACT_ENQUIRY_STATUSES)[number];
+}
 
 export class CreateCmsPageDto {
   @ApiProperty({ example: 'india-brass-sourcing-guide' }) @IsString() @IsNotEmpty() slug: string;

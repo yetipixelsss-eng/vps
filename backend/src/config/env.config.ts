@@ -3,15 +3,20 @@ export interface AppEnv {
   port: number;
   apiPrefix: string;
   frontendUrl: string;
+  trustProxyHops: number;
   databaseUrl: string;
   databaseSsl: boolean;
+  databaseCaCert: string;
   databaseSchema: string;
   supabaseUrl: string;
   supabaseServiceRoleKey: string;
   supabaseStorageBucket: string;
+  supabasePublicBucket: string;
+  supabasePrivateBucket: string;
   jwtAccessSecret: string;
   jwtAccessExpiresIn: string;
   jwtRefreshExpiresIn: string;
+  totpEncryptionKey: string;
 }
 
 const PLACEHOLDER_SECRET_RE = /^(change[-_ ]?me|your[-_ ]|placeholder|replace[-_ ]?(me|with)|example)/i;
@@ -48,6 +53,11 @@ export const validateAppEnv = (
     throw new Error('DATABASE_URL is required and must contain a real database connection string.');
   }
 
+  const trustProxyHops = Number(config.TRUST_PROXY_HOPS ?? 0);
+  if (!Number.isSafeInteger(trustProxyHops) || trustProxyHops < 0) {
+    throw new Error('TRUST_PROXY_HOPS must be a non-negative integer.');
+  }
+
   const accessSecret = String(config.JWT_ACCESS_SECRET ?? '').trim();
   if (accessSecret.length < 32 || PLACEHOLDER_SECRET_RE.test(accessSecret)) {
     throw new Error(
@@ -74,6 +84,13 @@ export const validateAppEnv = (
   const refreshExpiresIn = String(config.JWT_REFRESH_EXPIRES_IN ?? '7d');
   parseDurationToSeconds(refreshExpiresIn);
 
+  const totpKey = String(config.TOTP_ENCRYPTION_KEY ?? '').trim();
+  if (totpKey && (totpKey.length < 32 || PLACEHOLDER_SECRET_RE.test(totpKey))) {
+    throw new Error(
+      'TOTP_ENCRYPTION_KEY must be at least 32 characters and must not be a placeholder when configured.',
+    );
+  }
+
   return config;
 };
 
@@ -82,13 +99,21 @@ export const loadAppEnv = (): AppEnv => ({
   port: Number(process.env.PORT ?? 4000),
   apiPrefix: process.env.API_PREFIX ?? 'api/v1',
   frontendUrl: process.env.FRONTEND_URL ?? 'http://localhost:3000',
+  trustProxyHops: Number(process.env.TRUST_PROXY_HOPS ?? 0),
   databaseUrl: process.env.DATABASE_URL ?? '',
   databaseSsl: process.env.DATABASE_SSL !== 'false',
+  databaseCaCert: process.env.DATABASE_CA_CERT ?? '',
   databaseSchema: process.env.DATABASE_SCHEMA || 'public',
   supabaseUrl: process.env.SUPABASE_URL ?? '',
   supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
-  supabaseStorageBucket: process.env.SUPABASE_STORAGE_BUCKET ?? 'vps-assets',
+  supabaseStorageBucket: process.env.SUPABASE_STORAGE_BUCKET ?? 'vps-public-assets',
+  supabasePublicBucket:
+    process.env.SUPABASE_PUBLIC_BUCKET ??
+    process.env.SUPABASE_STORAGE_BUCKET ??
+    'vps-public-assets',
+  supabasePrivateBucket: process.env.SUPABASE_PRIVATE_BUCKET ?? 'vps-private-docs',
   jwtAccessSecret: process.env.JWT_ACCESS_SECRET ?? '',
   jwtAccessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN ?? '15m',
   jwtRefreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN ?? '7d',
+  totpEncryptionKey: process.env.TOTP_ENCRYPTION_KEY ?? '',
 });

@@ -15,8 +15,12 @@ async function bootstrap(): Promise<void> {
   const port = config.get<number>('PORT', 4000);
   const apiPrefix = config.get<string>('API_PREFIX', 'api/v1');
   const frontendUrl = config.get<string>('FRONTEND_URL', 'http://localhost:3000');
+  const trustProxyHops = config.get<number>('trustProxyHops', 0);
 
   app.use(helmet());
+  if (trustProxyHops > 0) {
+    app.getHttpAdapter().getInstance().set('trust proxy', trustProxyHops);
+  }
   app.enableCors({ origin: frontendUrl, credentials: true });
   app.setGlobalPrefix(apiPrefix);
 
@@ -30,20 +34,24 @@ async function bootstrap(): Promise<void> {
   app.useGlobalFilters(new AllExceptionsFilter());
   app.useGlobalInterceptors(new LoggingInterceptor());
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('Variant Products Sourcing (VPS) API')
-    .setDescription(
-      'Unified B2B Sourcing, Catalogue, RFQ, Quotation, CRM & Order API (NestJS + Supabase/PostgreSQL)',
-    )
-    .setVersion('1.0')
-    .addBearerAuth()
-    .build();
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/docs', app, document);
+  if (config.get<string>('NODE_ENV', 'development') !== 'production') {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('Variant Products Sourcing (VPS) API')
+      .setDescription(
+        'Unified B2B Sourcing, Catalogue, RFQ, Quotation, CRM & Order API (NestJS + Supabase/PostgreSQL)',
+      )
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
   await app.listen(port);
   logger.log(`VPS API running on http://localhost:${port}/${apiPrefix}`);
-  logger.log(`Swagger UI available at http://localhost:${port}/api/docs`);
+  if (config.get<string>('NODE_ENV', 'development') !== 'production') {
+    logger.log(`Swagger UI available at http://localhost:${port}/api/docs`);
+  }
 }
 
 bootstrap();

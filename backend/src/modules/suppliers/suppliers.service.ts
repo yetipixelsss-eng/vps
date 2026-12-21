@@ -58,38 +58,40 @@ export class SuppliersService {
   }
 
   async create(dto: CreateSupplierDto, actor: AuthenticatedUser, ipAddress?: string) {
-    const countRes = await this.db.query<{ total: string }>('SELECT COUNT(*) AS total FROM suppliers');
-    const seq = Number(countRes.rows[0].total) + 1;
-    const supplierCode = `SUP-${String(seq).padStart(4, '0')}`;
+    const res = await this.db.transaction(async (client) => {
+      const seq = await this.db.nextDocumentSequence(client, 'SUP');
+      const supplierCode = `SUP-${String(seq).padStart(4, '0')}`;
 
-    const res = await this.db.query(
-      `INSERT INTO suppliers (
-        supplier_code, company_name, contact_person, email, phone, address,
-        city, state, country, product_categories, manufacturing_capacity,
-        moq, payment_terms, lead_time_days, status, internal_remarks, ip_declaration_url
-      )
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
-      RETURNING *`,
-      [
-        supplierCode,
-        dto.companyName.trim(),
-        dto.contactPerson.trim(),
-        dto.email ?? null,
-        dto.phone ?? null,
-        dto.address ?? null,
-        dto.city ?? null,
-        dto.state ?? null,
-        dto.country ?? 'India',
-        dto.productCategories ?? [],
-        dto.manufacturingCapacity ?? null,
-        dto.moq ?? null,
-        dto.paymentTerms ?? null,
-        dto.leadTimeDays ?? null,
-        dto.status ?? 'Active',
-        dto.internalRemarks ?? null,
-        dto.ipDeclarationUrl ?? null,
-      ],
-    );
+      return client.query(
+        `INSERT INTO suppliers (
+          supplier_code, company_name, contact_person, email, phone, address,
+          city, state, country, product_categories, manufacturing_capacity,
+          moq, payment_terms, lead_time_days, status, internal_remarks, ip_declaration_url
+        )
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+        RETURNING *`,
+        [
+          supplierCode,
+          dto.companyName.trim(),
+          dto.contactPerson.trim(),
+          dto.email ?? null,
+          dto.phone ?? null,
+          dto.address ?? null,
+          dto.city ?? null,
+          dto.state ?? null,
+          dto.country ?? 'India',
+          dto.productCategories ?? [],
+          dto.manufacturingCapacity ?? null,
+          dto.moq ?? null,
+          dto.paymentTerms ?? null,
+          dto.leadTimeDays ?? null,
+          dto.status ?? 'Active',
+          dto.internalRemarks ?? null,
+          dto.ipDeclarationUrl ?? null,
+        ],
+      );
+    });
+    const supplierCode = res.rows[0].supplier_code;
 
     await this.audit.log({
       actorUserId: actor.id,

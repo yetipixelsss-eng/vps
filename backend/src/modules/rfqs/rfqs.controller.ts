@@ -85,8 +85,15 @@ export class RfqsController {
   @Roles(RoleCode.BUYER)
   @Get('custom-sourcing/my')
   @ApiOperation({ summary: 'List logged-in buyer Custom Sourcing requests' })
-  listMyCustomSourcing(@CurrentUser() buyer: AuthenticatedUser) {
-    return this.rfqsService.listBuyerCustomSourcing(buyer);
+  listMyCustomSourcing(
+    @CurrentUser() buyer: AuthenticatedUser,
+    @Query() pagination: PaginationQueryDto,
+  ) {
+    return this.rfqsService.listBuyerCustomSourcing(
+      buyer,
+      pagination.page,
+      pagination.limit,
+    );
   }
 
   // ---------- Internal CRM Endpoints ----------

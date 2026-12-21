@@ -3,9 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { PoolClient } from 'pg';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { AuditService } from '../../core/audit/audit.service';
 import { DatabaseService } from '../../core/database/database.service';
+import { MailService } from '../../core/mail/mail.service';
 import {
   ConvertCustomSourcingDto,
   CreateCustomSourcingDto,
@@ -33,22 +35,15 @@ export class RfqsService {
   constructor(
     private readonly db: DatabaseService,
     private readonly audit: AuditService,
+    private readonly mail: MailService,
   ) {}
 
   private async nextSequenceNumber(
-    client: { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[] }> },
-    table: 'rfqs' | 'custom_sourcing_requests',
-    column: 'rfq_number' | 'request_number',
+    client: PoolClient,
     prefix: 'RFQ' | 'CSR',
   ): Promise<string> {
     const year = new Date().getUTCFullYear();
-    const res = await client.query(
-      `SELECT COALESCE(MAX(CAST(SPLIT_PART(${column}, '-', 3) AS INT)), 0) + 1 AS next_num
-       FROM ${table}
-       WHERE ${column} LIKE $1`,
-      [`${prefix}-${year}-%`],
-    );
-    const num = Number(res.rows[0]?.next_num || 1);
+    const num = await this.db.nextDocumentSequence(client, prefix, year);
     return `${prefix}-${year}-${String(num).padStart(4, '0')}`;
   }
 
@@ -88,7 +83,7 @@ export class RfqsService {
     const status = dto.status ?? 'Submitted';
 
     const created = await this.db.transaction(async (client) => {
-      const rfqNumber = await this.nextSequenceNumber(client, 'rfqs', 'rfq_number', 'RFQ');
+      const rfqNumber = await this.nextSequenceNumber(client, 'RFQ');
       const rfqRes = await client.query(
         `INSERT INTO rfqs (
           rfq_number, idempotency_key, buyer_company_id, submitted_by_user_id,
@@ -143,6 +138,19 @@ export class RfqsService {
       metadata: { rfqNumber: created.rfq_number, status, itemCount: dto.items.length },
       ipAddress,
     });
+
+    if (status === 'Submitted') {
+      await this.mail.dispatchToInternalTeam({
+        triggerKey: 'rfq_submitted',
+        title: `New RFQ received: ${created.rfq_number}`,
+        variables: {
+          rfqNumber: created.rfq_number,
+          itemCount: dto.items.length,
+        },
+        entityType: 'rfq',
+        entityId: created.id,
+      });
+    }
 
     return this.getBuyerRfq(created.id, buyer);
   }
@@ -293,16 +301,30 @@ export class RfqsService {
   }
 
   async assignRfq(id: string, assignedToUserId: string, actor: AuthenticatedUser) {
-    const emp = await this.db.query('SELECT id, full_name FROM users WHERE id = $1 LIMIT 1', [
-      assignedToUserId,
-    ]);
-    if (emp.rowCount === 0) throw new NotFoundException('Employee user not found');
+    const { employee, updated } = await this.db.transaction(async (client) => {
+      const emp = await client.query(
+        `SELECT u.id, u.full_name
+         FROM users u
+         JOIN roles r ON r.id = u.role_id
+         WHERE u.id = $1 AND u.is_active = true AND r.is_internal = true
+         FOR UPDATE OF u`,
+        [assignedToUserId],
+      );
+      if (emp.rowCount === 0) {
+        throw new NotFoundException('Active internal employee not found');
+      }
 
-    const updated = await this.db.query(
-      `UPDATE rfqs SET assigned_to_user_id = $1, updated_at = NOW() WHERE id = $2 RETURNING id, rfq_number`,
-      [assignedToUserId, id],
-    );
-    if (updated.rowCount === 0) throw new NotFoundException('RFQ not found');
+      const rfq = await client.query(
+        `UPDATE rfqs
+         SET assigned_to_user_id = $1, updated_at = NOW()
+         WHERE id = $2
+         RETURNING id, rfq_number`,
+        [assignedToUserId, id],
+      );
+      if (rfq.rowCount === 0) throw new NotFoundException('RFQ not found');
+
+      return { employee: emp.rows[0], updated: rfq.rows[0] };
+    });
 
     await this.audit.log({
       actorUserId: actor.id,
@@ -310,14 +332,14 @@ export class RfqsService {
       action: 'RFQ_ASSIGNED',
       entityType: 'rfq',
       entityId: id,
-      metadata: { assignedToUserId, assignedToName: emp.rows[0].full_name },
+      metadata: { assignedToUserId, assignedToName: employee.full_name },
     });
 
     return {
       message: 'RFQ assigned',
       id,
-      rfqNumber: updated.rows[0].rfq_number,
-      assignedTo: emp.rows[0],
+      rfqNumber: updated.rfq_number,
+      assignedTo: employee,
     };
   }
 
@@ -388,8 +410,6 @@ export class RfqsService {
     const created = await this.db.transaction(async (client) => {
       const reqNumber = await this.nextSequenceNumber(
         client,
-        'custom_sourcing_requests',
-        'request_number',
         'CSR',
       );
       const inserted = await client.query(
@@ -428,19 +448,35 @@ export class RfqsService {
       metadata: { requestNumber: created.request_number },
     });
 
+    await this.mail.dispatchToInternalTeam({
+      triggerKey: 'custom_sourcing_submitted',
+      title: `New custom sourcing request: ${created.request_number}`,
+      variables: { requestNumber: created.request_number },
+      entityType: 'custom_sourcing',
+      entityId: created.id,
+    });
+
     return created;
   }
 
-  async listBuyerCustomSourcing(buyer: AuthenticatedUser) {
-    if (!buyer.companyId) return [];
-    const res = await this.db.query(
-      `SELECT ${BUYER_SAFE_CSR_COLUMNS}
-       FROM custom_sourcing_requests
-       WHERE buyer_company_id = $1
-       ORDER BY created_at DESC`,
-      [buyer.companyId],
-    );
-    return res.rows;
+  async listBuyerCustomSourcing(buyer: AuthenticatedUser, page = 1, limit = 20) {
+    if (!buyer.companyId) return { items: [], total: 0, page, limit };
+    const offset = (page - 1) * limit;
+    const [itemsRes, countRes] = await Promise.all([
+      this.db.query(
+        `SELECT ${BUYER_SAFE_CSR_COLUMNS}
+         FROM custom_sourcing_requests
+         WHERE buyer_company_id = $1
+         ORDER BY created_at DESC, id DESC
+         LIMIT $2 OFFSET $3`,
+        [buyer.companyId, limit, offset],
+      ),
+      this.db.query<{ total: string }>(
+        'SELECT COUNT(*) AS total FROM custom_sourcing_requests WHERE buyer_company_id = $1',
+        [buyer.companyId],
+      ),
+    ]);
+    return { items: itemsRes.rows, total: Number(countRes.rows[0].total), page, limit };
   }
 
   async listAdminCustomSourcing(page = 1, limit = 20) {
@@ -517,7 +553,7 @@ export class RfqsService {
     );
 
     const rfqId = await this.db.transaction(async (client) => {
-      const rfqNumber = await this.nextSequenceNumber(client, 'rfqs', 'rfq_number', 'RFQ');
+      const rfqNumber = await this.nextSequenceNumber(client, 'RFQ');
       const rfqRes = await client.query<{ id: string }>(
         `INSERT INTO rfqs (
           rfq_number, buyer_company_id, submitted_by_user_id, assigned_to_user_id,

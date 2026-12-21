@@ -188,7 +188,6 @@ export class UpdateProductDto {
   @IsIn(DIMENSION_UNITS) @IsOptional() dimensionUnit?: 'cm' | 'mm' | 'inches';
   @Type(() => Number) @IsNumber() @Min(0) @IsOptional() weight?: number;
   @Type(() => Number) @IsInt() @Min(1) @IsOptional() moq?: number;
-  @IsIn(PRODUCT_STATUSES) @IsOptional() status?: (typeof PRODUCT_STATUSES)[number];
   @IsBoolean() @IsOptional() isFeatured?: boolean;
   @IsString() @IsOptional() seoTitle?: string;
   @IsString() @IsOptional() seoDescription?: string;

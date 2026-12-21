@@ -51,8 +51,15 @@ export class BuyersController {
   @Roles(RoleCode.BUYER)
   @Get('me/saved-products')
   @ApiOperation({ summary: 'List buyer shortlisted / saved products' })
-  listSaved(@CurrentUser() user: AuthenticatedUser) {
-    return this.buyersService.listSavedProducts(user);
+  listSaved(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() pagination: PaginationQueryDto,
+  ) {
+    return this.buyersService.listSavedProducts(
+      user,
+      pagination.page,
+      pagination.limit,
+    );
   }
 
   @Roles(RoleCode.BUYER)

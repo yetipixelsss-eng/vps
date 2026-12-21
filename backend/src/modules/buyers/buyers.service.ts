@@ -62,19 +62,30 @@ export class BuyersService {
     return res.rows[0];
   }
 
-  async listSavedProducts(user: AuthenticatedUser) {
-    if (!user.companyId) return [];
-    const res = await this.db.query(
-      `SELECT p.id, p.vps_sku, p.slug, p.name, p.material, p.finish, p.colour,
-              p.moq, p.short_description, bsp.created_at AS saved_at,
-              (SELECT image_url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order ASC LIMIT 1) AS primary_image
-       FROM buyer_saved_products bsp
-       JOIN products p ON p.id = bsp.product_id
-       WHERE bsp.company_id = $1 AND p.status = 'Active'
-       ORDER BY bsp.created_at DESC`,
-      [user.companyId],
-    );
-    return res.rows;
+  async listSavedProducts(user: AuthenticatedUser, page = 1, limit = 20) {
+    if (!user.companyId) return { items: [], total: 0, page, limit };
+    const offset = (page - 1) * limit;
+    const [itemsRes, countRes] = await Promise.all([
+      this.db.query(
+        `SELECT p.id, p.vps_sku, p.slug, p.name, p.material, p.finish, p.colour,
+                p.moq, p.short_description, bsp.created_at AS saved_at,
+                (SELECT image_url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order ASC LIMIT 1) AS primary_image
+         FROM buyer_saved_products bsp
+         JOIN products p ON p.id = bsp.product_id
+         WHERE bsp.company_id = $1 AND p.status = 'Active'
+         ORDER BY bsp.created_at DESC, p.id DESC
+         LIMIT $2 OFFSET $3`,
+        [user.companyId, limit, offset],
+      ),
+      this.db.query<{ total: string }>(
+        `SELECT COUNT(*) AS total
+         FROM buyer_saved_products bsp
+         JOIN products p ON p.id = bsp.product_id
+         WHERE bsp.company_id = $1 AND p.status = 'Active'`,
+        [user.companyId],
+      ),
+    ]);
+    return { items: itemsRes.rows, total: Number(countRes.rows[0].total), page, limit };
   }
 
   async saveProduct(user: AuthenticatedUser, productId: string) {
@@ -170,33 +181,49 @@ export class BuyersService {
     actor: AuthenticatedUser,
     ipAddress?: string,
   ) {
-    const res = await this.db.query(
-      `UPDATE companies
-       SET company_name = COALESCE($1, company_name),
-           business_type = COALESCE($2, business_type),
-           country = COALESCE($3, country),
-           website = COALESCE($4, website),
-           address = COALESCE($5, address),
-           product_interest = COALESCE($6, product_interest),
-           account_manager_id = COALESCE($7, account_manager_id),
-           internal_notes = COALESCE($8, internal_notes),
-           is_active = COALESCE($9, is_active),
-           updated_at = NOW()
-       WHERE id = $10 AND company_type = 'BUYER'
-       RETURNING *`,
-      [
-        dto.companyName ?? null,
-        dto.businessType ?? null,
-        dto.country ?? null,
-        dto.website ?? null,
-        dto.address ?? null,
-        dto.productInterest ?? null,
-        dto.accountManagerId ?? null,
-        dto.internalNotes ?? null,
-        dto.isActive ?? null,
-        companyId,
-      ],
-    );
+    const res = await this.db.transaction(async (client) => {
+      if (dto.accountManagerId != null) {
+        const accountManager = await client.query(
+          `SELECT u.id
+           FROM users u
+           JOIN roles r ON r.id = u.role_id
+           WHERE u.id = $1 AND u.is_active = true AND r.is_internal = true
+           FOR UPDATE OF u`,
+          [dto.accountManagerId],
+        );
+        if (accountManager.rowCount === 0) {
+          throw new NotFoundException('Active internal account manager not found');
+        }
+      }
+
+      return client.query(
+        `UPDATE companies
+         SET company_name = COALESCE($1, company_name),
+             business_type = COALESCE($2, business_type),
+             country = COALESCE($3, country),
+             website = COALESCE($4, website),
+             address = COALESCE($5, address),
+             product_interest = COALESCE($6, product_interest),
+             account_manager_id = COALESCE($7, account_manager_id),
+             internal_notes = COALESCE($8, internal_notes),
+             is_active = COALESCE($9, is_active),
+             updated_at = NOW()
+         WHERE id = $10 AND company_type = 'BUYER'
+         RETURNING *`,
+        [
+          dto.companyName ?? null,
+          dto.businessType ?? null,
+          dto.country ?? null,
+          dto.website ?? null,
+          dto.address ?? null,
+          dto.productInterest ?? null,
+          dto.accountManagerId ?? null,
+          dto.internalNotes ?? null,
+          dto.isActive ?? null,
+          companyId,
+        ],
+      );
+    });
     if (res.rowCount === 0) throw new NotFoundException('Buyer company not found');
 
     await this.audit.log({
@@ -223,6 +250,6 @@ export class BuyersService {
        WHERE c.company_type = 'BUYER'
        ORDER BY c.created_at DESC`,
     );
-    return stringify(res.rows, { header: true });
+    return stringify(res.rows, { header: true, escape_formulas: true });
   }
 }

@@ -7,9 +7,14 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MinLength,
 } from 'class-validator';
 import { RoleCode } from '../../../common/constants/roles.enum';
+import {
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_PATTERN,
+} from '../../../common/validation/password-policy';
 
 export class CreateInternalUserDto {
   @ApiProperty({ example: 'Rohan Sharma' })
@@ -30,9 +35,12 @@ export class CreateInternalUserDto {
   @IsEnum(RoleCode)
   role: RoleCode;
 
-  @ApiProperty({ example: 'StaffPass@2026', minLength: 8 })
+  @ApiProperty({ example: 'StaffPass@2026', minLength: PASSWORD_MIN_LENGTH })
   @IsString()
-  @MinLength(8)
+  @MinLength(PASSWORD_MIN_LENGTH)
+  @Matches(PASSWORD_PATTERN, {
+    message: 'password must contain at least one letter and one number',
+  })
   password: string;
 
   @ApiPropertyOptional({ description: 'Optional company UUID (defaults to VPS internal company)' })

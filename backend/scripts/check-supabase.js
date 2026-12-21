@@ -47,25 +47,31 @@ async function main() {
   const dbUrl = (process.env.DATABASE_URL || '').trim();
   if (!dbUrl || dbUrl.includes('[YOUR-')) {
     console.error(
-      'DATABASE_URL is not configured yet.\nPaste your Supabase Session Pooler URI (Supabase -> Connect -> Session Pooler) into backend/.env.',
+      'DATABASE_URL is not configured yet.\nSet your Supabase PostgreSQL connection URI in backend/.env.',
     );
     process.exit(1);
   }
 
+  const caCert = process.env.DATABASE_CA_CERT?.replace(/\\n/g, '\n').trim();
   const pool = new Pool({
     connectionString: dbUrl,
-    ssl: process.env.DATABASE_SSL !== 'false' ? { rejectUnauthorized: false } : false,
+    ssl:
+      process.env.DATABASE_SSL !== 'false'
+        ? { rejectUnauthorized: true, ...(caCert ? { ca: caCert } : {}) }
+        : false,
     connectionTimeoutMillis: 8000,
   });
 
+  const client = await pool.connect();
   try {
-    await pool.query(`SET search_path TO "${schema}", public`);
-    const info = await pool.query(
+    await client.query('BEGIN');
+    await client.query(`SET LOCAL search_path TO "${schema}", public`);
+    const info = await client.query(
       'SELECT current_database() AS db, current_user AS usr, current_schema() AS active_schema',
     );
     console.log('Supabase PostgreSQL connected:', info.rows[0]);
 
-    const schemasRes = await pool.query(
+    const schemasRes = await client.query(
       `SELECT schema_name
        FROM information_schema.schemata
        WHERE schema_name <> ALL($1::text[])
@@ -78,7 +84,7 @@ async function main() {
       schemasRes.rows.map((r) => r.schema_name),
     );
 
-    const tables = await pool.query(
+    const tables = await client.query(
       `SELECT table_schema, table_name
        FROM information_schema.tables
        WHERE table_schema = $1
@@ -91,7 +97,7 @@ async function main() {
     );
 
     if (tables.rows.length > 0) {
-      const cols = await pool.query(
+      const cols = await client.query(
         `SELECT table_name, column_name, data_type
          FROM information_schema.columns
          WHERE table_schema = $1
@@ -103,7 +109,12 @@ async function main() {
         console.log(`  - ${c.table_name}.${c.column_name} (${c.data_type})`);
       }
     }
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
   } finally {
+    client.release();
     await pool.end();
   }
 

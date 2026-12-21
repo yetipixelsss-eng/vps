@@ -1,18 +1,32 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import * as fs from 'node:fs/promises';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { RoleCode } from '../../common/constants/roles.enum';
 import { StorageService } from './storage.service';
+
+const VALID_PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]);
+const VALID_JPG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+const VALID_ZIP = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]);
 
 describe('StorageService', () => {
   let service: StorageService;
+  let tempUploadDir: string;
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    tempUploadDir = await fs.mkdtemp(path.join(os.tmpdir(), 'vps-storage-test-'));
     service = new StorageService(
       { isConfigured: () => false } as any,
-      new ConfigService({ MAX_FILE_SIZE_MB: 5 }),
+      new ConfigService({ MAX_FILE_SIZE_MB: 5, LOCAL_UPLOAD_DIR: tempUploadDir }),
     );
   });
 
-  it('accepts allowed PDF and image files within size limit', () => {
+  afterEach(async () => {
+    await fs.rm(tempUploadDir, { recursive: true, force: true });
+  });
+
+  it('accepts allowed PDF, PNG, JPG, and XLSX files with valid magic signatures', () => {
     expect(() =>
       service.validateFile({
         originalname: 'spec.pdf',
@@ -21,15 +35,62 @@ describe('StorageService', () => {
         buffer: Buffer.from('%PDF-1.4'),
       } as Express.Multer.File),
     ).not.toThrow();
+
+    expect(() =>
+      service.validateFile({
+        originalname: 'photo.png',
+        mimetype: 'image/png',
+        size: 1024,
+        buffer: VALID_PNG,
+      } as Express.Multer.File),
+    ).not.toThrow();
+
+    expect(() =>
+      service.validateFile({
+        originalname: 'photo.jpg',
+        mimetype: 'image/jpeg',
+        size: 1024,
+        buffer: VALID_JPG,
+      } as Express.Multer.File),
+    ).not.toThrow();
+
+    expect(() =>
+      service.validateFile({
+        originalname: 'sheet.xlsx',
+        mimetype: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        size: 1024,
+        buffer: VALID_ZIP,
+      } as Express.Multer.File),
+    ).not.toThrow();
   });
 
-  it('rejects disallowed executables or mismatched MIME types', () => {
+  it('rejects disallowed executables, mismatched MIME/extensions, and spoofed magic bytes', () => {
     expect(() =>
       service.validateFile({
         originalname: 'malware.exe',
         mimetype: 'application/x-msdownload',
         size: 1024,
-        buffer: Buffer.from('MZ'),
+        buffer: Buffer.from('MZ\x00\x00'),
+      } as Express.Multer.File),
+    ).toThrow(BadRequestException);
+
+    // Mismatched extension vs mimetype
+    expect(() =>
+      service.validateFile({
+        originalname: 'fake.pdf',
+        mimetype: 'image/png',
+        size: 1024,
+        buffer: VALID_PNG,
+      } as Express.Multer.File),
+    ).toThrow(BadRequestException);
+
+    // Spoofed magic bytes claiming PNG
+    expect(() =>
+      service.validateFile({
+        originalname: 'spoof.png',
+        mimetype: 'image/png',
+        size: 1024,
+        buffer: Buffer.from('MZ-not-a-png'),
       } as Express.Multer.File),
     ).toThrow(BadRequestException);
   });
@@ -40,8 +101,168 @@ describe('StorageService', () => {
         originalname: 'large.png',
         mimetype: 'image/png',
         size: 6 * 1024 * 1024,
-        buffer: Buffer.alloc(10),
+        buffer: VALID_PNG,
       } as Express.Multer.File),
     ).toThrow(BadRequestException);
+  });
+
+  it('enforces folder RBAC and blocks unsupported folders', async () => {
+    const buyer = {
+      id: 'b-1',
+      email: 'buyer@test.com',
+      fullName: 'Buyer',
+      role: RoleCode.BUYER,
+      companyId: 'comp-a',
+    };
+    const validFile = {
+      originalname: 'rfq.pdf',
+      mimetype: 'application/pdf',
+      size: 128,
+      buffer: Buffer.from('%PDF-1.4\n'),
+    } as Express.Multer.File;
+
+    await expect(service.uploadFile(validFile, 'products', buyer)).rejects.toThrow(
+      ForbiddenException,
+    );
+    await expect(service.uploadFile(validFile, 'suppliers', buyer)).rejects.toThrow(
+      ForbiddenException,
+    );
+    await expect(service.uploadFile(validFile, '../etc', buyer)).rejects.toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('isolates buyer private uploads by companyId and serves local fallback downloads safely', async () => {
+    const buyerA = {
+      id: 'b-a',
+      email: 'a@buyer.com',
+      fullName: 'Buyer A',
+      role: RoleCode.BUYER,
+      companyId: 'comp-a',
+    };
+    const buyerB = {
+      id: 'b-b',
+      email: 'b@buyer.com',
+      fullName: 'Buyer B',
+      role: RoleCode.BUYER,
+      companyId: 'comp-b',
+    };
+
+    const uploaded = await service.uploadFile(
+      {
+        originalname: 'drawings.pdf',
+        mimetype: 'application/pdf',
+        size: 128,
+        buffer: Buffer.from('%PDF-1.4\ncontent'),
+      } as Express.Multer.File,
+      'rfqs',
+      buyerA,
+    );
+
+    expect(uploaded.driver).toBe('local');
+    expect(uploaded.visibility).toBe('private');
+    expect(uploaded.key.startsWith('rfqs/comp-a/')).toBe(true);
+    expect(uploaded.url).toContain('/storage/download?key=');
+
+    const downloaded = await service.readFileForDownload(uploaded.key, buyerA, false);
+    expect(downloaded.buffer.toString('utf8')).toContain('%PDF-1.4');
+
+    // Cross-tenant buyer download must be blocked
+    await expect(service.readFileForDownload(uploaded.key, buyerB, false)).rejects.toThrow(
+      ForbiddenException,
+    );
+    // Unauthenticated public route must block private folders
+    await expect(service.readFileForDownload(uploaded.key, undefined, true)).rejects.toThrow(
+      ForbiddenException,
+    );
+    // Path traversal blocked
+    await expect(
+      service.readFileForDownload('rfqs/comp-a/../../secret.txt', buyerA, false),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('routes public vs private uploads to separate Supabase buckets with signed URLs for private docs', async () => {
+    const createdBuckets: Array<{ name: string; public: boolean }> = [];
+    const uploadedToBuckets: string[] = [];
+
+    const supabaseClientMock = {
+      storage: {
+        listBuckets: jest.fn().mockResolvedValue({ data: [] }),
+        createBucket: jest.fn(async (name: string, opts: { public: boolean }) => {
+          createdBuckets.push({ name, public: opts.public });
+          return { error: null };
+        }),
+        from: jest.fn((bucket: string) => {
+          uploadedToBuckets.push(bucket);
+          return {
+            upload: jest.fn().mockResolvedValue({ error: null }),
+            getPublicUrl: jest.fn((key: string) => ({
+              data: { publicUrl: `https://cdn.example.com/${bucket}/${key}` },
+            })),
+            createSignedUrl: jest.fn(async (key: string) => ({
+              data: { signedUrl: `https://signed.example.com/${bucket}/${key}?token=abc` },
+              error: null,
+            })),
+          };
+        }),
+      },
+    };
+
+    const sbService = new StorageService(
+      {
+        isConfigured: () => true,
+        getClient: () => supabaseClientMock,
+        getPublicBucket: () => 'vps-public-assets',
+        getPrivateBucket: () => 'vps-private-docs',
+      } as any,
+      new ConfigService({ MAX_FILE_SIZE_MB: 5 }),
+    );
+
+    const admin = {
+      id: 'adm-1',
+      email: 'admin@vps-sourcing.com',
+      fullName: 'Admin',
+      role: RoleCode.ADMIN,
+      companyId: null,
+    };
+    const buyer = {
+      id: 'b-1',
+      email: 'buyer@test.com',
+      fullName: 'Buyer',
+      role: RoleCode.BUYER,
+      companyId: 'comp-1',
+    };
+
+    const pubRes = await sbService.uploadFile(
+      {
+        originalname: 'vase.png',
+        mimetype: 'image/png',
+        size: 100,
+        buffer: VALID_PNG,
+      } as Express.Multer.File,
+      'products',
+      admin,
+    );
+    expect(pubRes.bucket).toBe('vps-public-assets');
+    expect(pubRes.visibility).toBe('public');
+    expect(pubRes.url).toContain('https://cdn.example.com/vps-public-assets/products/');
+
+    const privRes = await sbService.uploadFile(
+      {
+        originalname: 'rfq.pdf',
+        mimetype: 'application/pdf',
+        size: 100,
+        buffer: Buffer.from('%PDF-1.4\n'),
+      } as Express.Multer.File,
+      'rfqs',
+      buyer,
+    );
+    expect(privRes.bucket).toBe('vps-private-docs');
+    expect(privRes.visibility).toBe('private');
+    expect(privRes.signedUrl).toContain('https://signed.example.com/vps-private-docs/rfqs/comp-1/');
+    expect(createdBuckets).toEqual([
+      { name: 'vps-public-assets', public: true },
+      { name: 'vps-private-docs', public: false },
+    ]);
   });
 });

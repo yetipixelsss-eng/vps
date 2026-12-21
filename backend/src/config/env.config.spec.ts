@@ -11,6 +11,16 @@ describe('environment configuration validation', () => {
     expect(validateAppEnv(validEnvironment)).toBe(validEnvironment);
   });
 
+  it.each(['0', 0, '1', 2])('accepts a valid trusted proxy hop count: %s', (hops) => {
+    expect(validateAppEnv({ ...validEnvironment, TRUST_PROXY_HOPS: hops })).toBeTruthy();
+  });
+
+  it.each(['-1', '1.5', 'many'])('rejects an invalid trusted proxy hop count: %s', (hops) => {
+    expect(() =>
+      validateAppEnv({ ...validEnvironment, TRUST_PROXY_HOPS: hops }),
+    ).toThrow(/TRUST_PROXY_HOPS must be a non-negative integer/);
+  });
+
   it('rejects a missing JWT access secret', () => {
     expect(() =>
       validateAppEnv({ ...validEnvironment, JWT_ACCESS_SECRET: '' }),

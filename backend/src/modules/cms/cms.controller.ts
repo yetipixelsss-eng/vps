@@ -18,13 +18,17 @@ import {
 } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { CmsService } from './cms.service';
 import {
+  CmsPageListQueryDto,
+  ContactEnquiryListQueryDto,
   CreateCmsPageDto,
   CreateRedirectDto,
   ResolveIpComplaintDto,
   SubmitContactDto,
   SubmitIpComplaintDto,
+  UpdateContactEnquiryDto,
   UpdateCmsPageDto,
   UpdateMenuDto,
 } from './dto/cms.dto';
@@ -90,11 +94,39 @@ export class CmsController {
   // ---------- Admin CMS, Redirects & IP Investigation ----------
 
   @ApiBearerAuth()
+  @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN, RoleCode.SALES_MANAGER)
+  @Get('admin/contacts')
+  @ApiOperation({ summary: 'List contact enquiries for CRM follow-up' })
+  listContactEnquiries(@Query() query: ContactEnquiryListQueryDto) {
+    return this.cmsService.listContactEnquiries(
+      query.status,
+      query.page,
+      query.limit,
+    );
+  }
+
+  @ApiBearerAuth()
+  @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN, RoleCode.SALES_MANAGER)
+  @Patch('admin/contacts/:id')
+  @ApiOperation({ summary: 'Update a contact enquiry status' })
+  updateContactEnquiry(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateContactEnquiryDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ) {
+    return this.cmsService.updateContactEnquiry(id, dto, actor);
+  }
+
+  @ApiBearerAuth()
   @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN)
   @Get('admin/pages')
   @ApiOperation({ summary: 'List all draft and published CMS pages' })
-  listAdminPages(@Query('pageType') pageType?: string) {
-    return this.cmsService.listAdminPages(pageType);
+  listAdminPages(@Query() query: CmsPageListQueryDto) {
+    return this.cmsService.listAdminPages(
+      query.pageType,
+      query.page,
+      query.limit,
+    );
   }
 
   @ApiBearerAuth()
@@ -176,8 +208,11 @@ export class CmsController {
   @ApiBearerAuth()
   @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN)
   @Get('admin/ip-complaints')
-  listIpComplaints() {
-    return this.cmsService.listIpComplaints();
+  listIpComplaints(@Query() pagination: PaginationQueryDto) {
+    return this.cmsService.listIpComplaints(
+      pagination.page,
+      pagination.limit,
+    );
   }
 
   @ApiBearerAuth()

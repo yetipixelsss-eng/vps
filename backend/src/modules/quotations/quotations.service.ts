@@ -5,10 +5,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import PDFDocument = require('pdfkit');
+import type { PoolClient } from 'pg';
 import { RoleCode } from '../../common/constants/roles.enum';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { AuditService } from '../../core/audit/audit.service';
 import { DatabaseService } from '../../core/database/database.service';
+import { MailService } from '../../core/mail/mail.service';
 import {
   CreateQuotationDto,
   RespondQuotationDto,
@@ -20,19 +22,12 @@ export class QuotationsService {
   constructor(
     private readonly db: DatabaseService,
     private readonly audit: AuditService,
+    private readonly mail: MailService,
   ) {}
 
-  private async nextQuotationNumber(client: {
-    query: (sql: string, params?: unknown[]) => Promise<{ rows: any[] }>;
-  }): Promise<string> {
+  private async nextQuotationNumber(client: PoolClient): Promise<string> {
     const year = new Date().getUTCFullYear();
-    const res = await client.query(
-      `SELECT COALESCE(MAX(CAST(SPLIT_PART(quotation_number, '-', 3) AS INT)), 0) + 1 AS next_num
-       FROM quotations
-       WHERE quotation_number LIKE $1`,
-      [`QTN-${year}-%`],
-    );
-    const num = Number(res.rows[0]?.next_num || 1);
+    const num = await this.db.nextDocumentSequence(client, 'QTN', year);
     return `QTN-${year}-${String(num).padStart(4, '0')}`;
   }
 
@@ -44,6 +39,18 @@ export class QuotationsService {
     if (comp.rowCount === 0) throw new NotFoundException('Buyer company not found');
 
     const created = await this.db.transaction(async (client) => {
+      if (dto.rfqId) {
+        const rfq = await client.query<{ id: string }>(
+          `SELECT id FROM rfqs
+           WHERE id = $1 AND buyer_company_id = $2
+           LIMIT 1`,
+          [dto.rfqId, dto.buyerCompanyId],
+        );
+        if (rfq.rowCount === 0) {
+          throw new NotFoundException('RFQ not found for this buyer company');
+        }
+      }
+
       const qNumber = await this.nextQuotationNumber(client);
       const qRes = await client.query<{ id: string }>(
         `INSERT INTO quotations (
@@ -211,7 +218,9 @@ export class QuotationsService {
 
     await this.db.transaction(async (client) => {
       await client.query(
-        `UPDATE quotations SET status = 'Sent', sent_at = NOW(), updated_at = NOW() WHERE id = $1`,
+        `UPDATE quotations
+         SET status = 'Sent', sent_at = NOW(), viewed_at = NULL, updated_at = NOW()
+         WHERE id = $1`,
         [id],
       );
       if (q.rfq_id) {
@@ -231,6 +240,17 @@ export class QuotationsService {
       actorUserId: actor.id,
       actorRole: actor.role,
       action: 'QUOTATION_SENT',
+      entityType: 'quotation',
+      entityId: id,
+    });
+
+    await this.mail.dispatchToBuyerCompany(q.buyer_company_id, {
+      triggerKey: 'quotation_sent',
+      title: `Quotation ${q.quotation_number} is ready`,
+      variables: {
+        quotationNumber: q.quotation_number,
+        version: q.current_version,
+      },
       entityType: 'quotation',
       entityId: id,
     });
@@ -383,19 +403,29 @@ export class QuotationsService {
 
   // ---------- Buyer Portal Quotation Interface ----------
 
-  async listBuyerQuotations(buyer: AuthenticatedUser) {
-    if (!buyer.companyId) return [];
-    const res = await this.db.query(
-      `SELECT q.id, q.quotation_number, q.rfq_id, r.rfq_number, q.current_version,
-              q.status, q.currency, q.incoterms, q.payment_terms, q.valid_until,
-              q.sent_at, q.viewed_at, q.created_at
-       FROM quotations q
-       LEFT JOIN rfqs r ON r.id = q.rfq_id
-       WHERE q.buyer_company_id = $1 AND q.status <> 'Draft'
-       ORDER BY q.created_at DESC`,
-      [buyer.companyId],
-    );
-    return res.rows;
+  async listBuyerQuotations(buyer: AuthenticatedUser, page = 1, limit = 20) {
+    if (!buyer.companyId) return { items: [], total: 0, page, limit };
+    const offset = (page - 1) * limit;
+    const [itemsRes, countRes] = await Promise.all([
+      this.db.query(
+        `SELECT q.id, q.quotation_number, q.rfq_id, r.rfq_number, q.current_version,
+                q.status, q.currency, q.incoterms, q.payment_terms, q.valid_until,
+                q.sent_at, q.viewed_at, q.created_at
+         FROM quotations q
+         LEFT JOIN rfqs r ON r.id = q.rfq_id
+         WHERE q.buyer_company_id = $1 AND q.status <> 'Draft'
+         ORDER BY q.created_at DESC, q.id DESC
+         LIMIT $2 OFFSET $3`,
+        [buyer.companyId, limit, offset],
+      ),
+      this.db.query<{ total: string }>(
+        `SELECT COUNT(*) AS total
+         FROM quotations
+         WHERE buyer_company_id = $1 AND status <> 'Draft'`,
+        [buyer.companyId],
+      ),
+    ]);
+    return { items: itemsRes.rows, total: Number(countRes.rows[0].total), page, limit };
   }
 
   async getBuyerQuotation(id: string, buyer: AuthenticatedUser) {
@@ -433,6 +463,18 @@ export class QuotationsService {
     }
 
     const nextQuotationStatus = await this.db.transaction(async (client) => {
+      const expiryRes = await client.query<{ expired: boolean }>(
+        `SELECT COALESCE(valid_until < CURRENT_DATE, false) AS expired
+         FROM quotations
+         WHERE id = $1
+         FOR UPDATE`,
+        [id],
+      );
+      if (expiryRes.rowCount === 0) throw new NotFoundException('Quotation not found');
+      if (expiryRes.rows[0].expired) {
+        throw new BadRequestException('Cannot respond to an expired quotation');
+      }
+
       for (const d of dto.decisions) {
         await client.query(
           `UPDATE quotation_items
@@ -495,6 +537,19 @@ export class QuotationsService {
       entityId: id,
       metadata: { status: nextQuotationStatus, decisionCount: dto.decisions.length },
     });
+
+    if (q.created_by_user_id) {
+      await this.mail.dispatchToUser(q.created_by_user_id, {
+        triggerKey: 'quotation_responded',
+        title: `Buyer responded to quotation ${q.quotation_number}`,
+        variables: {
+          quotationNumber: q.quotation_number,
+          status: nextQuotationStatus,
+        },
+        entityType: 'quotation',
+        entityId: id,
+      });
+    }
 
     return this.getBuyerQuotation(id, buyer);
   }

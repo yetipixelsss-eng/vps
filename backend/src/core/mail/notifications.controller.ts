@@ -1,6 +1,7 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RoleCode } from '../../common/constants/roles.enum';
+import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import {
   AuthenticatedUser,
   CurrentUser,
@@ -17,8 +18,15 @@ export class NotificationsController {
 
   @Get('my')
   @ApiOperation({ summary: 'List in-platform notifications for the logged-in user' })
-  listMy(@CurrentUser() user: AuthenticatedUser) {
-    return this.mailService.listMyNotifications(user.id);
+  listMy(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() pagination: PaginationQueryDto,
+  ) {
+    return this.mailService.listMyNotifications(
+      user.id,
+      pagination.page,
+      pagination.limit,
+    );
   }
 
   @Patch(':id/read')

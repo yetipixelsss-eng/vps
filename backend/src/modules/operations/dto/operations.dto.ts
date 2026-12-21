@@ -12,6 +12,7 @@ import {
   IsUUID,
   Min,
 } from 'class-validator';
+import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
 
 export const DEVELOPMENT_STATUSES = [
   'New Requirement',
@@ -46,6 +47,13 @@ export const SHIPMENT_STATUSES = [
 export class DashboardFilterDto {
   @ApiPropertyOptional({ example: '2026-01-01' }) @IsDateString() @IsOptional() from?: string;
   @ApiPropertyOptional({ example: '2026-12-31' }) @IsDateString() @IsOptional() to?: string;
+}
+
+export class OperationsOrderListQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional()
+  @IsUUID()
+  @IsOptional()
+  orderId?: string;
 }
 
 export class CreateDevelopmentDto {

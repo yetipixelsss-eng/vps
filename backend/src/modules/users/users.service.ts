@@ -8,9 +8,11 @@ import {
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcryptjs';
 import { RoleCode } from '../../common/constants/roles.enum';
+import { isValidPassword } from '../../common/validation/password-policy';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { AuditService } from '../../core/audit/audit.service';
 import { DatabaseService } from '../../core/database/database.service';
+import { MailService } from '../../core/mail/mail.service';
 import {
   CreateInternalUserDto,
   UpdateUserRoleDto,
@@ -23,6 +25,7 @@ export class UsersService {
     private readonly db: DatabaseService,
     private readonly config: ConfigService,
     private readonly audit: AuditService,
+    private readonly mail: MailService,
   ) {}
 
   async listRoles() {
@@ -68,6 +71,11 @@ export class UsersService {
       actor.role !== RoleCode.SUPER_ADMIN
     ) {
       throw new ForbiddenException('Only Super Administrator can create a Super Admin');
+    }
+    if (!isValidPassword(dto.password)) {
+      throw new BadRequestException(
+        'Password must be at least 8 characters and contain at least one letter and one number',
+      );
     }
 
     const email = dto.email.trim().toLowerCase();
@@ -182,6 +190,25 @@ export class UsersService {
       throw new BadRequestException('You cannot deactivate your own active session');
     }
 
+    let approvalState:
+      | { is_approved: boolean; role_code: RoleCode }
+      | undefined;
+    if (dto.isApproved === true) {
+      const current = await this.db.query<{
+        is_approved: boolean;
+        role_code: RoleCode;
+      }>(
+        `SELECT u.is_approved, r.code AS role_code
+         FROM users u
+         JOIN roles r ON r.id = u.role_id
+         WHERE u.id = $1
+         LIMIT 1`,
+        [targetUserId],
+      );
+      if (current.rowCount === 0) throw new NotFoundException('User not found');
+      approvalState = current.rows[0];
+    }
+
     const updated = await this.db.query(
       `UPDATE users
        SET is_active = COALESCE($1, is_active),
@@ -210,6 +237,28 @@ export class UsersService {
       metadata: { isActive: dto.isActive, isApproved: dto.isApproved },
       ipAddress,
     });
+
+    if (
+      approvalState &&
+      !approvalState.is_approved &&
+      approvalState.role_code === RoleCode.BUYER
+    ) {
+      await this.mail.dispatch({
+        triggerKey: 'buyer_approved',
+        recipientUserId: updated.rows[0].id,
+        recipientEmail: updated.rows[0].email,
+        title: 'Your buyer account has been approved',
+        variables: {
+          fullName: updated.rows[0].full_name,
+          loginUrl: new URL(
+            '/login',
+            this.config.get<string>('FRONTEND_URL', 'http://localhost:3000'),
+          ).toString(),
+        },
+        entityType: 'user',
+        entityId: updated.rows[0].id,
+      });
+    }
 
     return updated.rows[0];
   }

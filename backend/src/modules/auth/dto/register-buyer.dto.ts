@@ -10,6 +10,10 @@ import {
   Matches,
   MinLength,
 } from 'class-validator';
+import {
+  PASSWORD_MIN_LENGTH,
+  PASSWORD_PATTERN,
+} from '../../../common/validation/password-policy';
 
 export const BUYER_BUSINESS_TYPES = [
   'Importer',
@@ -68,8 +72,8 @@ export class RegisterBuyerDto {
 
   @ApiProperty({ example: 'BuyerPass@2026', minLength: 8 })
   @IsString()
-  @MinLength(8)
-  @Matches(/^(?=.*[A-Za-z])(?=.*\d).+$/, {
+  @MinLength(PASSWORD_MIN_LENGTH)
+  @Matches(PASSWORD_PATTERN, {
     message: 'password must contain at least one letter and one number',
   })
   password: string;

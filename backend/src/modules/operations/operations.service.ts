@@ -28,7 +28,13 @@ export class OperationsService {
 
   async getDashboardMetrics(filter: DashboardFilterDto) {
     const from = filter.from ? new Date(filter.from) : new Date(Date.now() - 30 * 86400_000);
-    const to = filter.to ? new Date(`${filter.to}T23:59:59.999Z`) : new Date();
+    const to = filter.to
+      ? new Date(
+          /^\d{4}-\d{2}-\d{2}$/.test(filter.to)
+            ? `${filter.to}T23:59:59.999Z`
+            : filter.to,
+        )
+      : new Date();
 
     const res = await this.db.query(
       `SELECT
@@ -65,46 +71,55 @@ export class OperationsService {
 
   // ---------- Merchandising & Product Development (BRD §13) ----------
 
-  async listDevelopment() {
-    const res = await this.db.query(
-      `SELECT d.*, c.company_name AS buyer_company_name, u.full_name AS merchandiser_name
-       FROM development_records d
-       LEFT JOIN companies c ON c.id = d.buyer_company_id
-       LEFT JOIN users u ON u.id = d.merchandiser_user_id
-       ORDER BY d.created_at DESC`,
-    );
-    return res.rows;
+  async listDevelopment(page = 1, limit = 20) {
+    const offset = (page - 1) * limit;
+    const [itemsRes, countRes] = await Promise.all([
+      this.db.query(
+        `SELECT d.*, c.company_name AS buyer_company_name, u.full_name AS merchandiser_name
+         FROM development_records d
+         LEFT JOIN companies c ON c.id = d.buyer_company_id
+         LEFT JOIN users u ON u.id = d.merchandiser_user_id
+         ORDER BY d.created_at DESC, d.id DESC
+         LIMIT $1 OFFSET $2`,
+        [limit, offset],
+      ),
+      this.db.query<{ total: string }>(
+        'SELECT COUNT(*) AS total FROM development_records',
+      ),
+    ]);
+    return { items: itemsRes.rows, total: Number(countRes.rows[0].total), page, limit };
   }
 
   async createDevelopment(dto: CreateDevelopmentDto, actor: AuthenticatedUser) {
-    const countRes = await this.db.query<{ next_num: string }>(
-      `SELECT COALESCE(MAX(CAST(SPLIT_PART(dev_code, '-', 2) AS INT)), 0) + 1 AS next_num FROM development_records`,
-    );
-    const devCode = `DEV-${String(Number(countRes.rows[0]?.next_num || 1)).padStart(4, '0')}`;
+    const res = await this.db.transaction(async (client) => {
+      const seq = await this.db.nextDocumentSequence(client, 'DEV');
+      const devCode = `DEV-${String(seq).padStart(4, '0')}`;
 
-    const res = await this.db.query(
-      `INSERT INTO development_records (
-        dev_code, buyer_company_id, reference_product_id, merchandiser_user_id,
-        supplier_id, title, material, finish, dimensions, specifications,
-        drawings_images, sample_status
-      )
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12)
-      RETURNING *`,
-      [
-        devCode,
-        dto.buyerCompanyId ?? null,
-        dto.referenceProductId ?? null,
-        dto.merchandiserUserId ?? actor.id,
-        dto.supplierId ?? null,
-        dto.title.trim(),
-        dto.material ?? null,
-        dto.finish ?? null,
-        dto.dimensions ?? null,
-        dto.specifications ?? null,
-        JSON.stringify(dto.drawingsImages ?? []),
-        dto.sampleStatus ?? null,
-      ],
-    );
+      return client.query(
+        `INSERT INTO development_records (
+          dev_code, buyer_company_id, reference_product_id, merchandiser_user_id,
+          supplier_id, title, material, finish, dimensions, specifications,
+          drawings_images, sample_status
+        )
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12)
+        RETURNING *`,
+        [
+          devCode,
+          dto.buyerCompanyId ?? null,
+          dto.referenceProductId ?? null,
+          dto.merchandiserUserId ?? actor.id,
+          dto.supplierId ?? null,
+          dto.title.trim(),
+          dto.material ?? null,
+          dto.finish ?? null,
+          dto.dimensions ?? null,
+          dto.specifications ?? null,
+          JSON.stringify(dto.drawingsImages ?? []),
+          dto.sampleStatus ?? null,
+        ],
+      );
+    });
+    const devCode = res.rows[0].dev_code;
 
     await this.audit.log({
       actorUserId: actor.id,
@@ -211,19 +226,27 @@ export class OperationsService {
 
   // ---------- Quality Control Inspections (BRD §14) ----------
 
-  async listInspections(orderId?: string) {
+  async listInspections(orderId?: string, page = 1, limit = 20) {
     const params: unknown[] = [];
     const where = orderId ? (params.push(orderId), 'WHERE i.order_id = $1') : '';
-    const res = await this.db.query(
-      `SELECT i.*, o.order_number, u.full_name AS inspector_name
-       FROM inspections i
-       JOIN orders o ON o.id = i.order_id
-       LEFT JOIN users u ON u.id = i.inspector_user_id
-       ${where}
-       ORDER BY i.inspection_date DESC, i.created_at DESC`,
-      params,
-    );
-    return res.rows;
+    const offset = (page - 1) * limit;
+    const [itemsRes, countRes] = await Promise.all([
+      this.db.query(
+        `SELECT i.*, o.order_number, u.full_name AS inspector_name
+         FROM inspections i
+         JOIN orders o ON o.id = i.order_id
+         LEFT JOIN users u ON u.id = i.inspector_user_id
+         ${where}
+         ORDER BY i.inspection_date DESC, i.created_at DESC, i.id DESC
+         LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+        [...params, limit, offset],
+      ),
+      this.db.query<{ total: string }>(
+        `SELECT COUNT(*) AS total FROM inspections i ${where}`,
+        params,
+      ),
+    ]);
+    return { items: itemsRes.rows, total: Number(countRes.rows[0].total), page, limit };
   }
 
   async createInspection(dto: CreateInspectionDto, actor: AuthenticatedUser) {
@@ -299,18 +322,26 @@ export class OperationsService {
 
   // ---------- Logistics & Shipments (BRD §15) ----------
 
-  async listShipments(orderId?: string) {
+  async listShipments(orderId?: string, page = 1, limit = 20) {
     const params: unknown[] = [];
     const where = orderId ? (params.push(orderId), 'WHERE s.order_id = $1') : '';
-    const res = await this.db.query(
-      `SELECT s.*, o.order_number
-       FROM shipments s
-       JOIN orders o ON o.id = s.order_id
-       ${where}
-       ORDER BY s.created_at DESC`,
-      params,
-    );
-    return res.rows;
+    const offset = (page - 1) * limit;
+    const [itemsRes, countRes] = await Promise.all([
+      this.db.query(
+        `SELECT s.*, o.order_number
+         FROM shipments s
+         JOIN orders o ON o.id = s.order_id
+         ${where}
+         ORDER BY s.created_at DESC, s.id DESC
+         LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+        [...params, limit, offset],
+      ),
+      this.db.query<{ total: string }>(
+        `SELECT COUNT(*) AS total FROM shipments s ${where}`,
+        params,
+      ),
+    ]);
+    return { items: itemsRes.rows, total: Number(countRes.rows[0].total), page, limit };
   }
 
   async createShipment(dto: CreateShipmentDto, actor: AuthenticatedUser) {

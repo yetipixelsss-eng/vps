@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Request } from 'express';
@@ -9,8 +9,10 @@ import {
 } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { AuthService } from './auth.service';
 import {
+  Disable2faDto,
   Enable2faDto,
   ForgotPasswordDto,
   LoginDto,
@@ -63,6 +65,14 @@ export class AuthController {
   }
 
   @Public()
+  @Post('resend-verification')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Resend buyer email verification instructions' })
+  resendVerification(@Body() dto: ForgotPasswordDto) {
+    return this.authService.resendVerificationEmail(dto.email);
+  }
+
+  @Public()
   @Post('forgot-password')
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiOperation({ summary: 'Request password reset token' })
@@ -85,6 +95,23 @@ export class AuthController {
   }
 
   @ApiBearerAuth()
+  @Get('sessions')
+  @ApiOperation({ summary: 'List active sessions for the authenticated user' })
+  getSessions(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() pagination: PaginationQueryDto,
+  ) {
+    return this.authService.listSessions(user.id, pagination.page, pagination.limit);
+  }
+
+  @ApiBearerAuth()
+  @Post('logout-all')
+  @ApiOperation({ summary: 'Revoke all refresh-token sessions for the authenticated user' })
+  logoutAll(@CurrentUser() user: AuthenticatedUser, @Req() req: Request) {
+    return this.authService.logoutAll(user, req.ip);
+  }
+
+  @ApiBearerAuth()
   @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN)
   @Post('2fa/setup')
   @ApiOperation({ summary: 'Generate TOTP 2FA secret for Administrator accounts' })
@@ -102,5 +129,17 @@ export class AuthController {
     @Req() req: Request,
   ) {
     return this.authService.enable2fa(user.id, dto.totpCode, req.ip);
+  }
+
+  @ApiBearerAuth()
+  @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN)
+  @Post('2fa/disable')
+  @ApiOperation({ summary: 'Verify password + TOTP code and disable 2FA' })
+  disable2fa(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: Disable2faDto,
+    @Req() req: Request,
+  ) {
+    return this.authService.disable2fa(user.id, dto.password, dto.totpCode, req.ip);
   }
 }
