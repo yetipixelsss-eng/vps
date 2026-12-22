@@ -1,20 +1,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { Pool } = require('pg');
+const { loadEnvFile } = require('./load-env');
 
-const envPath = path.resolve(__dirname, '../.env');
-if (fs.existsSync(envPath)) {
-  for (const line of fs.readFileSync(envPath, 'utf8').split('\n')) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
-    const eqIndex = trimmed.indexOf('=');
-    if (eqIndex > 0) {
-      const key = trimmed.slice(0, eqIndex).trim();
-      const value = trimmed.slice(eqIndex + 1).trim().replace(/^["']|["']$/g, '');
-      if (!(key in process.env)) process.env[key] = value;
-    }
-  }
-}
+loadEnvFile(path.resolve(__dirname, '../.env'));
 
 async function seedDefaultAccounts(client) {
   let bcrypt;

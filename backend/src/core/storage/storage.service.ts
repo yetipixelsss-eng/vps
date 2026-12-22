@@ -25,10 +25,6 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 };
 
-const CONTENT_TYPE_BY_EXTENSION: Record<string, string> = {
-  ...MIME_BY_EXTENSION,
-};
-
 interface FolderPolicy {
   visibility: 'public' | 'private';
   uploadRoles: readonly RoleCode[];
@@ -515,7 +511,7 @@ export class StorageService {
       : await this.assertReadAuthorized(objectKey, actor!);
 
     const ext = path.extname(objectKey).toLowerCase();
-    const contentType = CONTENT_TYPE_BY_EXTENSION[ext] || 'application/octet-stream';
+    const contentType = MIME_BY_EXTENSION[ext] || 'application/octet-stream';
     const filename = path.basename(objectKey);
 
     if (this.supabase.isConfigured()) {
