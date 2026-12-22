@@ -1,3 +1,4 @@
+import { describe, expect, it, jest } from '@jest/globals';
 import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { RoleCode } from '../../../common/constants/roles.enum';
@@ -5,7 +6,7 @@ import { JwtStrategy } from './jwt.strategy';
 
 describe('JwtStrategy', () => {
   it('loads the current active user from the database', async () => {
-    const query = jest.fn().mockResolvedValue({
+    const query = jest.fn(async () => ({
       rows: [
         {
           id: 'user-1',
@@ -17,7 +18,7 @@ describe('JwtStrategy', () => {
           role_code: RoleCode.BUYER,
         },
       ],
-    });
+    }));
     const strategy = new JwtStrategy(
       new ConfigService({ JWT_ACCESS_SECRET: 'test-secret' }),
       { query } as any,
@@ -45,7 +46,7 @@ describe('JwtStrategy', () => {
     const strategy = new JwtStrategy(
       new ConfigService({ JWT_ACCESS_SECRET: 'test-secret' }),
       {
-        query: jest.fn().mockResolvedValue({
+        query: jest.fn(async () => ({
           rows: [
             {
               id: 'user-1',
@@ -57,7 +58,7 @@ describe('JwtStrategy', () => {
               role_code: RoleCode.BUYER,
             },
           ],
-        }),
+        })),
       } as any,
     );
 

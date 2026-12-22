@@ -19,6 +19,61 @@ import {
   UpdateUserStatusDto,
 } from './dto/users.dto';
 
+export interface UserPage<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface UserRoleRecord {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  permissions: unknown;
+  is_internal: boolean;
+}
+
+export interface UserListRecord {
+  id: string;
+  full_name: string;
+  email: string;
+  phone: string | null;
+  email_verified: boolean;
+  is_active: boolean;
+  is_approved: boolean;
+  two_factor_enabled: boolean;
+  last_login_at: Date | null;
+  created_at: Date;
+  role: string;
+  role_name: string;
+  company_id: string | null;
+  company_name: string | null;
+  company_type: string | null;
+}
+
+export interface AuditLogRecord {
+  id: string;
+  action: string;
+  entity_type: string | null;
+  entity_id: string | null;
+  actor_role: string | null;
+  metadata: unknown;
+  ip_address: string | null;
+  created_at: Date;
+  actor_email: string | null;
+  actor_name: string | null;
+}
+
+export interface UserStatusRecord {
+  id: string;
+  email: string;
+  full_name: string;
+  is_active: boolean;
+  is_approved: boolean;
+}
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -28,17 +83,17 @@ export class UsersService {
     private readonly mail: MailService,
   ) {}
 
-  async listRoles() {
-    const res = await this.db.query(
+  async listRoles(): Promise<UserRoleRecord[]> {
+    const res = await this.db.query<UserRoleRecord>(
       'SELECT id, code, name, description, permissions, is_internal FROM roles ORDER BY is_internal DESC, name ASC',
     );
     return res.rows;
   }
 
-  async listUsers(page = 1, limit = 20) {
+  async listUsers(page = 1, limit = 20): Promise<UserPage<UserListRecord>> {
     const offset = (page - 1) * limit;
     const [itemsRes, countRes] = await Promise.all([
-      this.db.query(
+      this.db.query<UserListRecord>(
         `SELECT u.id, u.full_name, u.email, u.phone, u.email_verified,
                 u.is_active, u.is_approved, u.two_factor_enabled, u.last_login_at, u.created_at,
                 r.code AS role, r.name AS role_name,
@@ -182,7 +237,7 @@ export class UsersService {
     dto: UpdateUserStatusDto,
     actor: AuthenticatedUser,
     ipAddress?: string,
-  ) {
+  ): Promise<UserStatusRecord> {
     if (dto.isActive === undefined && dto.isApproved === undefined) {
       throw new BadRequestException('Provide isActive or isApproved to update');
     }
@@ -209,7 +264,7 @@ export class UsersService {
       approvalState = current.rows[0];
     }
 
-    const updated = await this.db.query(
+    const updated = await this.db.query<UserStatusRecord>(
       `UPDATE users
        SET is_active = COALESCE($1, is_active),
            is_approved = COALESCE($2, is_approved),
@@ -263,10 +318,10 @@ export class UsersService {
     return updated.rows[0];
   }
 
-  async listAuditLogs(page = 1, limit = 25) {
+  async listAuditLogs(page = 1, limit = 25): Promise<UserPage<AuditLogRecord>> {
     const offset = (page - 1) * limit;
     const [itemsRes, countRes] = await Promise.all([
-      this.db.query(
+      this.db.query<AuditLogRecord>(
         `SELECT a.id, a.action, a.entity_type, a.entity_id, a.actor_role,
                 a.metadata, a.ip_address, a.created_at,
                 u.email AS actor_email, u.full_name AS actor_name

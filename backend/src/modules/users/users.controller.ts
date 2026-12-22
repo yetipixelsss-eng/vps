@@ -24,6 +24,13 @@ import {
   UpdateUserStatusDto,
 } from './dto/users.dto';
 import { UsersService } from './users.service';
+import type {
+  AuditLogRecord,
+  UserListRecord,
+  UserPage,
+  UserRoleRecord,
+  UserStatusRecord,
+} from './users.service';
 
 @ApiTags('Users & RBAC')
 @ApiBearerAuth()
@@ -34,19 +41,21 @@ export class UsersController {
 
   @Get('roles')
   @ApiOperation({ summary: 'List all 9 BRD roles and permission definitions' })
-  listRoles() {
+  listRoles(): Promise<UserRoleRecord[]> {
     return this.usersService.listRoles();
   }
 
   @Get('audit-logs')
   @ApiOperation({ summary: 'View security and administrative audit logs' })
-  listAuditLogs(@Query() query: PaginationQueryDto) {
+  listAuditLogs(
+    @Query() query: PaginationQueryDto,
+  ): Promise<UserPage<AuditLogRecord>> {
     return this.usersService.listAuditLogs(query.page, query.limit);
   }
 
   @Get()
   @ApiOperation({ summary: 'List platform users with their role and company' })
-  listUsers(@Query() query: PaginationQueryDto) {
+  listUsers(@Query() query: PaginationQueryDto): Promise<UserPage<UserListRecord>> {
     return this.usersService.listUsers(query.page, query.limit);
   }
 
@@ -78,7 +87,7 @@ export class UsersController {
     @Body() dto: UpdateUserStatusDto,
     @CurrentUser() actor: AuthenticatedUser,
     @Req() req: Request,
-  ) {
+  ): Promise<UserStatusRecord> {
     return this.usersService.updateStatus(id, dto, actor, req.ip);
   }
 }

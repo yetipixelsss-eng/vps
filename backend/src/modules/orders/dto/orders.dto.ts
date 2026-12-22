@@ -42,30 +42,30 @@ export const BUYER_VISIBLE_ORDER_STATUSES = new Set<string>([
 ]);
 
 export class SupplierAllocationDto {
-  @ApiProperty() @IsUUID() quotationItemId: string;
+  @ApiProperty() @IsUUID() quotationItemId!: string;
   @ApiPropertyOptional() @IsUUID() @IsOptional() supplierId?: string;
 }
 
 export class ConfirmOrderFromQuotationDto {
-  @ApiProperty() @IsUUID() quotationId: string;
-  @ApiProperty({ example: 'PO-NL-2026-8841' }) @IsString() @IsNotEmpty() buyerPoReference: string;
-  @ApiProperty({ example: 'Hamburg Port, Germany' }) @IsString() @IsNotEmpty() deliveryDestination: string;
-  @ApiProperty({ example: 'FOB Mundra' }) @IsString() @IsNotEmpty() incoterms: string;
-  @ApiProperty({ example: '30% Advance, 70% against BL' }) @IsString() @IsNotEmpty() paymentTerms: string;
+  @ApiProperty() @IsUUID() quotationId!: string;
+  @ApiProperty({ example: 'PO-NL-2026-8841' }) @IsString() @IsNotEmpty() buyerPoReference!: string;
+  @ApiProperty({ example: 'Hamburg Port, Germany' }) @IsString() @IsNotEmpty() deliveryDestination!: string;
+  @ApiProperty({ example: 'FOB Mundra' }) @IsString() @IsNotEmpty() incoterms!: string;
+  @ApiProperty({ example: '30% Advance, 70% against BL' }) @IsString() @IsNotEmpty() paymentTerms!: string;
 
   @ApiProperty({
     example: true,
     description: 'Mandatory Commercial Control confirmation (BRD §9.6)',
   })
   @IsBoolean()
-  commercialTermsConfirmed: boolean;
+  commercialTermsConfirmed!: boolean;
 
   @ApiProperty({
     example: true,
     description: 'Mandatory Supplier availability verification (BRD §9.6)',
   })
   @IsBoolean()
-  supplierAvailabilityConfirmed: boolean;
+  supplierAvailabilityConfirmed!: boolean;
 
   @ApiPropertyOptional({ example: '2026-10-15' }) @IsDateString() @IsOptional() productionDeadline?: string;
   @ApiPropertyOptional() @IsString() @IsOptional() orderRemarks?: string;
@@ -83,7 +83,7 @@ export class ConfirmOrderFromQuotationDto {
 export class UpdateOrderStatusDto {
   @ApiProperty({ enum: ORDER_STATUSES })
   @IsIn(ORDER_STATUSES)
-  status: (typeof ORDER_STATUSES)[number];
+  status!: (typeof ORDER_STATUSES)[number];
 
   @ApiPropertyOptional({ example: 'Production batch started at Jaipur unit' })
   @IsString()
@@ -110,14 +110,14 @@ export class AttachOrderDocumentDto {
   })
   @IsString()
   @IsNotEmpty()
-  documentType: string;
+  documentType!: string;
 
   @ApiProperty({ example: 'Commercial Invoice #INV-2026-01' })
   @IsString()
   @IsNotEmpty()
-  title: string;
+  title!: string;
 
-  @ApiProperty() @IsString() @IsNotEmpty() fileUrl: string;
+  @ApiProperty() @IsString() @IsNotEmpty() fileUrl!: string;
   @ApiPropertyOptional() @IsString() @IsOptional() mimeType?: string;
   @ApiPropertyOptional({ default: false }) @IsBoolean() @IsOptional() isBuyerVisible?: boolean;
 }

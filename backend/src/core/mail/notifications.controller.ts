@@ -9,6 +9,7 @@ import {
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UpdateEmailTemplateDto } from './dto/mail.dto';
 import { MailService } from './mail.service';
+import type { NotificationPage, NotificationRecord } from './mail.service';
 
 @ApiTags('Notifications & Templates')
 @ApiBearerAuth()
@@ -21,7 +22,7 @@ export class NotificationsController {
   listMy(
     @CurrentUser() user: AuthenticatedUser,
     @Query() pagination: PaginationQueryDto,
-  ) {
+  ): Promise<NotificationPage> {
     return this.mailService.listMyNotifications(
       user.id,
       pagination.page,
@@ -34,14 +35,14 @@ export class NotificationsController {
   markRead(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
-  ) {
+  ): Promise<NotificationRecord> {
     return this.mailService.markRead(id, user.id);
   }
 
   @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN)
   @Get('templates')
   @ApiOperation({ summary: 'List editable email notification templates (Admin)' })
-  listTemplates() {
+  listTemplates(): Promise<NotificationRecord[]> {
     return this.mailService.listTemplates();
   }
 
@@ -51,7 +52,7 @@ export class NotificationsController {
   updateTemplate(
     @Param('triggerKey') triggerKey: string,
     @Body() dto: UpdateEmailTemplateDto,
-  ) {
+  ): Promise<NotificationRecord> {
     return this.mailService.updateTemplate(triggerKey, dto);
   }
 }

@@ -1,3 +1,4 @@
+import { describe, expect, it, jest } from "@jest/globals";
 import { Test } from "@nestjs/testing";
 import { RoleCode } from "../../src/common/constants/roles.enum";
 import type { AuthenticatedUser } from "../../src/common/decorators/current-user.decorator";
@@ -81,8 +82,8 @@ describe("Quotation to order workflow integration", () => {
         ) => work(client),
       ),
     };
-    const audit = { log: jest.fn().mockResolvedValue(undefined) };
-    const mail = { dispatchToUser: jest.fn().mockResolvedValue(undefined) };
+    const audit = { log: jest.fn(async () => undefined) };
+    const mail = { dispatchToUser: jest.fn(async () => undefined) };
 
     const moduleRef = await Test.createTestingModule({
       providers: [

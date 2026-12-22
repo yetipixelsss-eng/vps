@@ -29,6 +29,20 @@ import {
 } from './dto/rfqs.dto';
 import { RfqsService } from './rfqs.service';
 
+type RfqRecord = Record<string, unknown>;
+
+interface RfqPage {
+  items: RfqRecord[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+interface RfqDetails extends RfqRecord {
+  items: RfqRecord[];
+  statusHistory: RfqRecord[];
+}
+
 @ApiTags('RFQs & Custom Sourcing')
 @ApiBearerAuth()
 @Controller('rfqs')
@@ -46,7 +60,7 @@ export class RfqsController {
     @CurrentUser() buyer: AuthenticatedUser,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
     @Req() req: Request,
-  ) {
+  ): Promise<RfqDetails> {
     return this.rfqsService.createRfq(dto, buyer, idempotencyKey, req.ip);
   }
 
@@ -56,7 +70,7 @@ export class RfqsController {
   listMyRfqs(
     @CurrentUser() buyer: AuthenticatedUser,
     @Query() pagination: PaginationQueryDto,
-  ) {
+  ): Promise<RfqPage> {
     return this.rfqsService.listBuyerRfqs(buyer, pagination.page, pagination.limit);
   }
 
@@ -66,7 +80,7 @@ export class RfqsController {
   getMyRfq(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() buyer: AuthenticatedUser,
-  ) {
+  ): Promise<RfqDetails> {
     return this.rfqsService.getBuyerRfq(id, buyer);
   }
 
@@ -78,7 +92,7 @@ export class RfqsController {
     @Body() dto: CreateCustomSourcingDto,
     @CurrentUser() buyer: AuthenticatedUser,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
-  ) {
+  ): Promise<RfqRecord> {
     return this.rfqsService.createCustomSourcing(dto, buyer, idempotencyKey);
   }
 
@@ -88,7 +102,7 @@ export class RfqsController {
   listMyCustomSourcing(
     @CurrentUser() buyer: AuthenticatedUser,
     @Query() pagination: PaginationQueryDto,
-  ) {
+  ): Promise<RfqPage> {
     return this.rfqsService.listBuyerCustomSourcing(
       buyer,
       pagination.page,
@@ -107,7 +121,7 @@ export class RfqsController {
   )
   @Get('custom-sourcing')
   @ApiOperation({ summary: 'List all Custom Sourcing requests in CRM' })
-  listAdminCustomSourcing(@Query() pagination: PaginationQueryDto) {
+  listAdminCustomSourcing(@Query() pagination: PaginationQueryDto): Promise<RfqPage> {
     return this.rfqsService.listAdminCustomSourcing(pagination.page, pagination.limit);
   }
 
@@ -124,7 +138,7 @@ export class RfqsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateCustomSourcingCrmDto,
     @CurrentUser() actor: AuthenticatedUser,
-  ) {
+  ): Promise<RfqRecord> {
     return this.rfqsService.updateAdminCustomSourcing(id, dto, actor);
   }
 
@@ -135,7 +149,7 @@ export class RfqsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ConvertCustomSourcingDto,
     @CurrentUser() actor: AuthenticatedUser,
-  ) {
+  ): Promise<RfqDetails> {
     return this.rfqsService.convertCustomSourcingToRfq(id, dto, actor);
   }
 
@@ -152,7 +166,7 @@ export class RfqsController {
     @Query() pagination: PaginationQueryDto,
     @Query('status') status?: string,
     @Query('assignedTo') assignedTo?: string,
-  ) {
+  ): Promise<RfqPage> {
     return this.rfqsService.listAdminRfqs(status, assignedTo, pagination.page, pagination.limit);
   }
 
@@ -165,7 +179,7 @@ export class RfqsController {
   )
   @Get(':id')
   @ApiOperation({ summary: 'Get full CRM RFQ details' })
-  getAdminRfq(@Param('id', ParseUUIDPipe) id: string) {
+  getAdminRfq(@Param('id', ParseUUIDPipe) id: string): Promise<RfqDetails> {
     return this.rfqsService.getAdminRfq(id);
   }
 
@@ -176,7 +190,12 @@ export class RfqsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AssignRfqDto,
     @CurrentUser() actor: AuthenticatedUser,
-  ) {
+  ): Promise<{
+    message: string;
+    id: string;
+    rfqNumber: string;
+    assignedTo: RfqRecord;
+  }> {
     return this.rfqsService.assignRfq(id, dto.assignedToUserId, actor);
   }
 
@@ -193,7 +212,7 @@ export class RfqsController {
     @Body() dto: UpdateRfqStatusDto,
     @CurrentUser() actor: AuthenticatedUser,
     @Req() req: Request,
-  ) {
+  ): Promise<RfqDetails> {
     return this.rfqsService.updateRfqStatus(id, dto, actor, req.ip);
   }
 }

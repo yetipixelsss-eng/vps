@@ -21,6 +21,13 @@ import {
 import { Roles } from '../../common/decorators/roles.decorator';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { BuyersService } from './buyers.service';
+import type {
+  BuyerCrmPage,
+  BuyerCrmProfile,
+  BuyerSavedProductsPage,
+  BuyerSelfProfile,
+  BuyerSelfProfileUpdate,
+} from './buyers.service';
 import { UpdateBuyerCrmDto, UpdateMyBuyerProfileDto } from './dto/buyers.dto';
 
 @ApiTags('Buyers & Portal')
@@ -34,7 +41,9 @@ export class BuyersController {
   @Roles(RoleCode.BUYER)
   @Get('me/profile')
   @ApiOperation({ summary: 'Get logged-in buyer company profile' })
-  getMyProfile(@CurrentUser() user: AuthenticatedUser) {
+  getMyProfile(
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<BuyerSelfProfile> {
     return this.buyersService.getMyProfile(user);
   }
 
@@ -44,7 +53,7 @@ export class BuyersController {
   updateMyProfile(
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: UpdateMyBuyerProfileDto,
-  ) {
+  ): Promise<BuyerSelfProfileUpdate> {
     return this.buyersService.updateMyProfile(user, dto);
   }
 
@@ -54,7 +63,7 @@ export class BuyersController {
   listSaved(
     @CurrentUser() user: AuthenticatedUser,
     @Query() pagination: PaginationQueryDto,
-  ) {
+  ): Promise<BuyerSavedProductsPage> {
     return this.buyersService.listSavedProducts(
       user,
       pagination.page,
@@ -99,14 +108,16 @@ export class BuyersController {
   listBuyers(
     @Query() pagination: PaginationQueryDto,
     @Query('search') search?: string,
-  ) {
+  ): Promise<BuyerCrmPage> {
     return this.buyersService.listBuyersCrm(search, pagination.page, pagination.limit);
   }
 
   @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN, RoleCode.SALES_MANAGER)
   @Get(':companyId')
   @ApiOperation({ summary: 'Get full buyer CRM profile & contacts' })
-  getBuyer(@Param('companyId', ParseUUIDPipe) companyId: string) {
+  getBuyer(
+    @Param('companyId', ParseUUIDPipe) companyId: string,
+  ): Promise<BuyerCrmProfile> {
     return this.buyersService.getBuyerCrm(companyId);
   }
 

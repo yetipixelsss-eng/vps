@@ -28,6 +28,15 @@ import {
   UpdateShipmentDto,
 } from './dto/operations.dto';
 import { OperationsService } from './operations.service';
+import type {
+  DevelopmentRecord,
+  DevelopmentListRecord,
+  InspectionRecord,
+  InspectionListRecord,
+  OperationsPage,
+  ShipmentRecord,
+  ShipmentListRecord,
+} from './operations.service';
 
 @ApiTags('CRM Dashboard & P1 Operations')
 @ApiBearerAuth()
@@ -56,7 +65,9 @@ export class OperationsController {
 
   @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN, RoleCode.MERCHANDISER)
   @Get('development')
-  listDevelopment(@Query() pagination: PaginationQueryDto) {
+  listDevelopment(
+    @Query() pagination: PaginationQueryDto,
+  ): Promise<OperationsPage<DevelopmentListRecord>> {
     return this.opsService.listDevelopment(pagination.page, pagination.limit);
   }
 
@@ -75,7 +86,7 @@ export class OperationsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateDevelopmentDto,
     @CurrentUser() actor: AuthenticatedUser,
-  ) {
+  ): Promise<DevelopmentRecord> {
     return this.opsService.updateDevelopment(id, dto, actor);
   }
 
@@ -94,7 +105,9 @@ export class OperationsController {
 
   @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN, RoleCode.QC_STAFF, RoleCode.MERCHANDISER)
   @Get('inspections')
-  listInspections(@Query() query: OperationsOrderListQueryDto) {
+  listInspections(
+    @Query() query: OperationsOrderListQueryDto,
+  ): Promise<OperationsPage<InspectionListRecord>> {
     return this.opsService.listInspections(
       query.orderId,
       query.page,
@@ -107,7 +120,7 @@ export class OperationsController {
   createInspection(
     @Body() dto: CreateInspectionDto,
     @CurrentUser() actor: AuthenticatedUser,
-  ) {
+  ): Promise<InspectionRecord> {
     return this.opsService.createInspection(dto, actor);
   }
 
@@ -117,7 +130,7 @@ export class OperationsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateInspectionDto,
     @CurrentUser() actor: AuthenticatedUser,
-  ) {
+  ): Promise<InspectionRecord> {
     return this.opsService.updateInspection(id, dto, actor);
   }
 
@@ -125,7 +138,9 @@ export class OperationsController {
 
   @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN, RoleCode.LOGISTICS_STAFF, RoleCode.MERCHANDISER)
   @Get('shipments')
-  listShipments(@Query() query: OperationsOrderListQueryDto) {
+  listShipments(
+    @Query() query: OperationsOrderListQueryDto,
+  ): Promise<OperationsPage<ShipmentListRecord>> {
     return this.opsService.listShipments(
       query.orderId,
       query.page,
@@ -138,7 +153,7 @@ export class OperationsController {
   createShipment(
     @Body() dto: CreateShipmentDto,
     @CurrentUser() actor: AuthenticatedUser,
-  ) {
+  ): Promise<ShipmentRecord> {
     return this.opsService.createShipment(dto, actor);
   }
 
@@ -148,7 +163,7 @@ export class OperationsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateShipmentDto,
     @CurrentUser() actor: AuthenticatedUser,
-  ) {
+  ): Promise<ShipmentRecord> {
     return this.opsService.updateShipment(id, dto, actor);
   }
 }

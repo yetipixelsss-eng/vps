@@ -40,6 +40,40 @@ interface UserRow {
   pending_two_factor_secret?: string | null;
 }
 
+export interface AuthProfile {
+  id: string;
+  full_name: string;
+  email: string;
+  phone: string | null;
+  email_verified: boolean;
+  is_active: boolean;
+  is_approved: boolean;
+  two_factor_enabled: boolean;
+  last_login_at: Date | null;
+  role: RoleCode;
+  role_name: string;
+  company_id: string | null;
+  company_name: string | null;
+  company_type: string | null;
+  business_type: string | null;
+  country: string | null;
+}
+
+export interface AuthSession {
+  id: string;
+  user_agent: string | null;
+  ip_address: string | null;
+  created_at: Date;
+  expires_at: Date;
+}
+
+export interface AuthSessionList {
+  items: AuthSession[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -543,10 +577,14 @@ export class AuthService {
     return { message: 'Logged out' };
   }
 
-  async listSessions(userId: string, page = 1, limit = 20) {
+  async listSessions(
+    userId: string,
+    page = 1,
+    limit = 20,
+  ): Promise<AuthSessionList> {
     const offset = (page - 1) * limit;
     const [itemsRes, countRes] = await Promise.all([
-      this.db.query(
+      this.db.query<AuthSession>(
         `SELECT id, user_agent, ip_address, created_at, expires_at
          FROM user_sessions
          WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > NOW()
@@ -782,8 +820,8 @@ export class AuthService {
     return { message: 'Two-factor authentication disabled' };
   }
 
-  async getProfile(userId: string) {
-    const res = await this.db.query(
+  async getProfile(userId: string): Promise<AuthProfile | undefined> {
+    const res = await this.db.query<AuthProfile>(
       `SELECT u.id, u.full_name, u.email, u.phone, u.email_verified,
               u.is_active, u.is_approved, u.two_factor_enabled, u.last_login_at,
               r.code AS role, r.name AS role_name,

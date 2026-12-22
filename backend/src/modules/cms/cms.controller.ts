@@ -20,6 +20,16 @@ import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { CmsService } from './cms.service';
+import type {
+  CmsPage,
+  CmsPageList,
+  CmsPublishedPage,
+  CmsPublishedPageSummary,
+  CmsMenu,
+  ContactEnquiryList,
+  IpComplaintList,
+  SeoRedirect,
+} from './cms.service';
 import {
   CmsPageListQueryDto,
   ContactEnquiryListQueryDto,
@@ -43,14 +53,16 @@ export class CmsController {
   @Public()
   @Get('pages')
   @ApiOperation({ summary: 'List published CMS pages (or filter by pageType)' })
-  listPublished(@Query('pageType') pageType?: string) {
+  listPublished(
+    @Query('pageType') pageType?: string,
+  ): Promise<CmsPublishedPageSummary[]> {
     return this.cmsService.listPublishedPages(pageType);
   }
 
   @Public()
   @Get('pages/:slug')
   @ApiOperation({ summary: 'Get a published CMS page, homepage, blog, or legal policy by slug' })
-  getPublished(@Param('slug') slug: string) {
+  getPublished(@Param('slug') slug: string): Promise<CmsPublishedPage> {
     return this.cmsService.getPublishedBySlug(slug);
   }
 
@@ -97,7 +109,9 @@ export class CmsController {
   @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN, RoleCode.SALES_MANAGER)
   @Get('admin/contacts')
   @ApiOperation({ summary: 'List contact enquiries for CRM follow-up' })
-  listContactEnquiries(@Query() query: ContactEnquiryListQueryDto) {
+  listContactEnquiries(
+    @Query() query: ContactEnquiryListQueryDto,
+  ): Promise<ContactEnquiryList> {
     return this.cmsService.listContactEnquiries(
       query.status,
       query.page,
@@ -121,7 +135,7 @@ export class CmsController {
   @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN)
   @Get('admin/pages')
   @ApiOperation({ summary: 'List all draft and published CMS pages' })
-  listAdminPages(@Query() query: CmsPageListQueryDto) {
+  listAdminPages(@Query() query: CmsPageListQueryDto): Promise<CmsPageList> {
     return this.cmsService.listAdminPages(
       query.pageType,
       query.page,
@@ -133,7 +147,10 @@ export class CmsController {
   @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN)
   @Post('admin/pages')
   @ApiOperation({ summary: 'Create a CMS page, blog, or landing page (Draft)' })
-  createPage(@Body() dto: CreateCmsPageDto, @CurrentUser() actor: AuthenticatedUser) {
+  createPage(
+    @Body() dto: CreateCmsPageDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ): Promise<CmsPage> {
     return this.cmsService.createPage(dto, actor);
   }
 
@@ -145,7 +162,7 @@ export class CmsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateCmsPageDto,
     @CurrentUser() actor: AuthenticatedUser,
-  ) {
+  ): Promise<CmsPage> {
     return this.cmsService.updatePage(id, dto, actor);
   }
 
@@ -153,7 +170,7 @@ export class CmsController {
   @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN)
   @Get('admin/pages/:id/preview')
   @ApiOperation({ summary: 'Preview draft CMS page before publishing (BRD §18)' })
-  previewPage(@Param('id', ParseUUIDPipe) id: string) {
+  previewPage(@Param('id', ParseUUIDPipe) id: string): Promise<CmsPage> {
     return this.cmsService.previewPage(id);
   }
 
@@ -164,7 +181,7 @@ export class CmsController {
   publishPage(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() actor: AuthenticatedUser,
-  ) {
+  ): Promise<CmsPage> {
     return this.cmsService.setPublishStatus(id, true, actor);
   }
 
@@ -175,7 +192,7 @@ export class CmsController {
   unpublishPage(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() actor: AuthenticatedUser,
-  ) {
+  ): Promise<CmsPage> {
     return this.cmsService.setPublishStatus(id, false, actor);
   }
 
@@ -187,28 +204,30 @@ export class CmsController {
     @Param('location') location: 'header' | 'footer',
     @Body() dto: UpdateMenuDto,
     @CurrentUser() actor: AuthenticatedUser,
-  ) {
+  ): Promise<CmsMenu> {
     return this.cmsService.updateMenu(location, dto.items, actor);
   }
 
   @ApiBearerAuth()
   @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN)
   @Get('admin/redirects')
-  listRedirects() {
+  listRedirects(): Promise<SeoRedirect[]> {
     return this.cmsService.listRedirects();
   }
 
   @ApiBearerAuth()
   @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN)
   @Post('admin/redirects')
-  createRedirect(@Body() dto: CreateRedirectDto) {
+  createRedirect(@Body() dto: CreateRedirectDto): Promise<SeoRedirect> {
     return this.cmsService.createRedirect(dto);
   }
 
   @ApiBearerAuth()
   @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN)
   @Get('admin/ip-complaints')
-  listIpComplaints(@Query() pagination: PaginationQueryDto) {
+  listIpComplaints(
+    @Query() pagination: PaginationQueryDto,
+  ): Promise<IpComplaintList> {
     return this.cmsService.listIpComplaints(
       pagination.page,
       pagination.limit,

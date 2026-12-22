@@ -1,3 +1,4 @@
+import { afterAll, beforeAll, describe, expect, it, jest } from '@jest/globals';
 import { INestApplication, ValidationPipe } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { JwtModule, JwtService } from "@nestjs/jwt";
@@ -55,24 +56,18 @@ describe("Backend HTTP E2E", () => {
     id: "00000000-0000-4000-8000-000000000001",
     status: "New",
   };
-  const audit = { log: jest.fn().mockResolvedValue(undefined) };
+  const audit = { log: jest.fn(async () => undefined) };
   const storage = {
-    uploadFile: jest.fn().mockResolvedValue({ key: "products/sample.png" }),
+    uploadFile: jest.fn(async () => ({ key: "products/sample.png" })),
   };
   const buyers = {
-    getMyProfile: jest
-      .fn()
-      .mockResolvedValue({ company_name: "Buyer Company" }),
+    getMyProfile: jest.fn(async () => ({ company_name: "Buyer Company" })),
   };
   const suppliers = {
-    list: jest
-      .fn()
-      .mockResolvedValue({ items: [], total: 0, page: 1, limit: 20 }),
+    list: jest.fn(async () => ({ items: [], total: 0, page: 1, limit: 20 })),
   };
   const operations = {
-    listInspections: jest
-      .fn()
-      .mockResolvedValue({ items: [], total: 0, page: 1, limit: 20 }),
+    listInspections: jest.fn(async () => ({ items: [], total: 0, page: 1, limit: 20 })),
   };
   const database = {
     query: jest.fn(async (sql: string, params: unknown[] = []) => {

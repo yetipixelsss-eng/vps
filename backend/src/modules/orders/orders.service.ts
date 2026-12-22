@@ -16,6 +16,164 @@ import {
   UpdateOrderStatusDto,
 } from './dto/orders.dto';
 
+export interface OrderRecord {
+  id: string;
+  order_number: string;
+  idempotency_key: string | null;
+  buyer_company_id: string;
+  rfq_id: string | null;
+  quotation_id: string;
+  quotation_version_id: string;
+  buyer_po_reference: string;
+  confirmed_by_user_id: string;
+  order_date: string;
+  production_deadline: string | null;
+  delivery_destination: string;
+  incoterms: string;
+  payment_terms: string;
+  currency: string;
+  order_remarks: string | null;
+  internal_notes: string | null;
+  status: string;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface AdminOrderListItem extends OrderRecord {
+  buyer_company_name: string;
+  quotation_number: string;
+}
+
+export interface BuyerOrderListItem {
+  id: string;
+  order_number: string;
+  buyer_po_reference: string;
+  order_date: string;
+  production_deadline: string | null;
+  delivery_destination: string;
+  incoterms: string;
+  payment_terms: string;
+  currency: string;
+  status: string;
+  created_at: Date;
+  updated_at: Date;
+  quotation_number: string;
+}
+
+export interface OrderPage<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface OrderItemRecord {
+  id: string;
+  order_id: string;
+  quotation_item_id: string | null;
+  product_id: string | null;
+  vps_sku: string;
+  product_description: string;
+  confirmed_quantity: number;
+  confirmed_unit_price: string;
+  currency: string;
+  supplier_id: string | null;
+  created_at: Date;
+}
+
+export interface AdminOrderItem extends OrderItemRecord {
+  supplier_code: string | null;
+  supplier_name: string | null;
+}
+
+export interface BuyerOrderItem {
+  id: string;
+  product_id: string | null;
+  vps_sku: string;
+  product_description: string;
+  confirmed_quantity: number;
+  confirmed_unit_price: string;
+  currency: string;
+}
+
+export interface OrderMilestone {
+  id: string;
+  order_id: string;
+  status: string;
+  title: string;
+  notes: string | null;
+  is_buyer_visible: boolean;
+  updated_by_user_id: string | null;
+  created_at: Date;
+}
+
+export interface AdminOrderMilestone extends OrderMilestone {
+  updated_by_name: string | null;
+}
+
+export interface AdminOrderSummary extends OrderRecord {
+  buyer_company_name: string;
+  quotation_number: string;
+  rfq_number: string | null;
+}
+
+export interface BuyerOrderMilestone {
+  id: string;
+  status: string;
+  title: string;
+  notes: string | null;
+  created_at: Date;
+}
+
+export interface OrderDocument {
+  id: string;
+  entity_type: string;
+  entity_id: string;
+  document_type: string;
+  title: string;
+  file_url: string;
+  mime_type: string | null;
+  is_buyer_visible: boolean;
+  uploaded_by_user_id: string | null;
+  created_at: Date;
+}
+
+export interface BuyerOrderDocument {
+  id: string;
+  document_type: string;
+  title: string;
+  file_url: string;
+  mime_type: string | null;
+  created_at: Date;
+}
+
+export interface AdminOrderDetails extends AdminOrderSummary {
+  items: AdminOrderItem[];
+  milestones: AdminOrderMilestone[];
+  documents: OrderDocument[];
+}
+
+export interface BuyerOrderDetails {
+  id: string;
+  order_number: string;
+  buyer_po_reference: string;
+  order_date: string;
+  production_deadline: string | null;
+  delivery_destination: string;
+  incoterms: string;
+  payment_terms: string;
+  currency: string;
+  order_remarks: string | null;
+  status: string;
+  created_at: Date;
+  updated_at: Date;
+  quotation_number: string;
+  rfq_number: string | null;
+  items: BuyerOrderItem[];
+  milestones: BuyerOrderMilestone[];
+  documents: BuyerOrderDocument[];
+}
+
 @Injectable()
 export class OrdersService {
   constructor(
@@ -39,7 +197,7 @@ export class OrdersService {
     actor: AuthenticatedUser,
     headerIdempotencyKey?: string,
     ipAddress?: string,
-  ) {
+  ): Promise<AdminOrderDetails> {
     if (!dto.commercialTermsConfirmed || !dto.supplierAvailabilityConfirmed) {
       throw new BadRequestException(
         'Commercial Control Gate: commercialTermsConfirmed and supplierAvailabilityConfirmed must both be true',
@@ -215,13 +373,17 @@ export class OrdersService {
 
   // ---------- Internal CRM Order Execution ----------
 
-  async listAdminOrders(status?: string, page = 1, limit = 20) {
+  async listAdminOrders(
+    status?: string,
+    page = 1,
+    limit = 20,
+  ): Promise<OrderPage<AdminOrderListItem>> {
     const offset = (page - 1) * limit;
     const params: unknown[] = [];
     const where = status ? (params.push(status), 'WHERE o.status = $1') : '';
 
     const [itemsRes, countRes] = await Promise.all([
-      this.db.query(
+      this.db.query<AdminOrderListItem>(
         `SELECT o.*, c.company_name AS buyer_company_name, q.quotation_number
          FROM orders o
          JOIN companies c ON c.id = o.buyer_company_id
@@ -237,8 +399,8 @@ export class OrdersService {
     return { items: itemsRes.rows, total: Number(countRes.rows[0].total), page, limit };
   }
 
-  async getAdminOrder(id: string) {
-    const oRes = await this.db.query(
+  async getAdminOrder(id: string): Promise<AdminOrderDetails> {
+    const oRes = await this.db.query<AdminOrderSummary>(
       `SELECT o.*, c.company_name AS buyer_company_name, q.quotation_number, r.rfq_number
        FROM orders o
        JOIN companies c ON c.id = o.buyer_company_id
@@ -251,7 +413,7 @@ export class OrdersService {
     if (oRes.rowCount === 0) throw new NotFoundException('Order not found');
 
     const [itemsRes, milestonesRes, docsRes] = await Promise.all([
-      this.db.query(
+      this.db.query<AdminOrderItem>(
         `SELECT oi.*, s.supplier_code, s.company_name AS supplier_name
          FROM order_items oi
          LEFT JOIN suppliers s ON s.id = oi.supplier_id
@@ -259,7 +421,7 @@ export class OrdersService {
          ORDER BY oi.created_at ASC`,
         [id],
       ),
-      this.db.query(
+      this.db.query<AdminOrderMilestone>(
         `SELECT m.*, u.full_name AS updated_by_name
          FROM order_milestones m
          LEFT JOIN users u ON u.id = m.updated_by_user_id
@@ -267,7 +429,7 @@ export class OrdersService {
          ORDER BY m.created_at ASC`,
         [id],
       ),
-      this.db.query(
+      this.db.query<OrderDocument>(
         `SELECT * FROM documents WHERE entity_type = 'order' AND entity_id = $1 ORDER BY created_at DESC`,
         [id],
       ),
@@ -286,7 +448,7 @@ export class OrdersService {
     dto: UpdateOrderStatusDto,
     actor: AuthenticatedUser,
     ipAddress?: string,
-  ) {
+  ): Promise<AdminOrderDetails> {
     const existing = await this.db.query<{
       id: string;
       order_number: string;
@@ -345,11 +507,15 @@ export class OrdersService {
     return this.getAdminOrder(id);
   }
 
-  async attachDocument(id: string, dto: AttachOrderDocumentDto, actor: AuthenticatedUser) {
+  async attachDocument(
+    id: string,
+    dto: AttachOrderDocumentDto,
+    actor: AuthenticatedUser,
+  ): Promise<OrderDocument> {
     const existing = await this.db.query('SELECT id FROM orders WHERE id = $1 LIMIT 1', [id]);
     if (existing.rowCount === 0) throw new NotFoundException('Order not found');
 
-    const res = await this.db.query(
+    const res = await this.db.query<OrderDocument>(
       `INSERT INTO documents (
         entity_type, entity_id, document_type, title, file_url, mime_type,
         is_buyer_visible, uploaded_by_user_id
@@ -381,11 +547,15 @@ export class OrdersService {
 
   // ---------- Buyer Portal Order Tracking (Strictly Authorized Data Only) ----------
 
-  async listBuyerOrders(buyer: AuthenticatedUser, page = 1, limit = 20) {
+  async listBuyerOrders(
+    buyer: AuthenticatedUser,
+    page = 1,
+    limit = 20,
+  ): Promise<OrderPage<BuyerOrderListItem>> {
     if (!buyer.companyId) return { items: [], total: 0, page, limit };
     const offset = (page - 1) * limit;
     const [itemsRes, countRes] = await Promise.all([
-      this.db.query(
+      this.db.query<BuyerOrderListItem>(
         `SELECT o.id, o.order_number, o.buyer_po_reference, o.order_date,
                 o.production_deadline, o.delivery_destination, o.incoterms,
                 o.payment_terms, o.currency, o.status, o.created_at, o.updated_at,
@@ -405,8 +575,14 @@ export class OrdersService {
     return { items: itemsRes.rows, total: Number(countRes.rows[0].total), page, limit };
   }
 
-  async getBuyerOrder(id: string, buyer: AuthenticatedUser) {
-    const oRes = await this.db.query(
+  async getBuyerOrder(
+    id: string,
+    buyer: AuthenticatedUser,
+  ): Promise<BuyerOrderDetails> {
+    const oRes = await this.db.query<Omit<
+      BuyerOrderDetails,
+      'items' | 'milestones' | 'documents'
+    >>(
       `SELECT o.id, o.order_number, o.buyer_po_reference, o.order_date,
               o.production_deadline, o.delivery_destination, o.incoterms,
               o.payment_terms, o.currency, o.order_remarks, o.status,
@@ -422,7 +598,7 @@ export class OrdersService {
 
     // Never select supplier_id on order_items; only select buyer-visible milestones & documents
     const [itemsRes, milestonesRes, docsRes] = await Promise.all([
-      this.db.query(
+      this.db.query<BuyerOrderItem>(
         `SELECT id, product_id, vps_sku, product_description,
                 confirmed_quantity, confirmed_unit_price, currency
          FROM order_items
@@ -430,14 +606,14 @@ export class OrdersService {
          ORDER BY created_at ASC`,
         [id],
       ),
-      this.db.query(
+      this.db.query<BuyerOrderMilestone>(
         `SELECT id, status, title, notes, created_at
          FROM order_milestones
          WHERE order_id = $1 AND is_buyer_visible = true
          ORDER BY created_at ASC`,
         [id],
       ),
-      this.db.query(
+      this.db.query<BuyerOrderDocument>(
         `SELECT id, document_type, title, file_url, mime_type, created_at
          FROM documents
          WHERE entity_type = 'order' AND entity_id = $1 AND is_buyer_visible = true

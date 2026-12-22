@@ -20,11 +20,11 @@ export class CreateInternalUserDto {
   @ApiProperty({ example: 'Rohan Sharma' })
   @IsString()
   @IsNotEmpty()
-  fullName: string;
+  fullName!: string;
 
   @ApiProperty({ example: 'rohan@vps-sourcing.com' })
   @IsEmail()
-  email: string;
+  email!: string;
 
   @ApiPropertyOptional({ example: '+91 98100 00001' })
   @IsString()
@@ -33,7 +33,7 @@ export class CreateInternalUserDto {
 
   @ApiProperty({ enum: RoleCode, example: RoleCode.SALES_MANAGER })
   @IsEnum(RoleCode)
-  role: RoleCode;
+  role!: RoleCode;
 
   @ApiProperty({ example: 'StaffPass@2026', minLength: PASSWORD_MIN_LENGTH })
   @IsString()
@@ -41,7 +41,7 @@ export class CreateInternalUserDto {
   @Matches(PASSWORD_PATTERN, {
     message: 'password must contain at least one letter and one number',
   })
-  password: string;
+  password!: string;
 
   @ApiPropertyOptional({ description: 'Optional company UUID (defaults to VPS internal company)' })
   @IsUUID()
@@ -52,7 +52,7 @@ export class CreateInternalUserDto {
 export class UpdateUserRoleDto {
   @ApiProperty({ enum: RoleCode })
   @IsEnum(RoleCode)
-  role: RoleCode;
+  role!: RoleCode;
 }
 
 export class UpdateUserStatusDto {

@@ -11,6 +11,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { AuthService } from './auth.service';
+import type { AuthProfile, AuthSessionList } from './auth.service';
 import {
   Disable2faDto,
   Enable2faDto,
@@ -90,7 +91,9 @@ export class AuthController {
   @ApiBearerAuth()
   @Get('me')
   @ApiOperation({ summary: 'Get authenticated user profile and company info' })
-  getProfile(@CurrentUser() user: AuthenticatedUser) {
+  getProfile(
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<AuthProfile | undefined> {
     return this.authService.getProfile(user.id);
   }
 
@@ -100,7 +103,7 @@ export class AuthController {
   getSessions(
     @CurrentUser() user: AuthenticatedUser,
     @Query() pagination: PaginationQueryDto,
-  ) {
+  ): Promise<AuthSessionList> {
     return this.authService.listSessions(user.id, pagination.page, pagination.limit);
   }
 

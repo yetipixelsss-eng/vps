@@ -8,6 +8,15 @@ import {
   UpdateSupplierDto,
 } from './dto/suppliers.dto';
 
+export type SupplierRecord = Record<string, unknown>;
+
+export interface SupplierPage {
+  items: SupplierRecord[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
 @Injectable()
 export class SuppliersService {
   constructor(
@@ -15,7 +24,12 @@ export class SuppliersService {
     private readonly audit: AuditService,
   ) {}
 
-  async list(search?: string, status?: string, page = 1, limit = 20) {
+  async list(
+    search?: string,
+    status?: string,
+    page = 1,
+    limit = 20,
+  ): Promise<SupplierPage> {
     const offset = (page - 1) * limit;
     const conditions: string[] = [];
     const params: unknown[] = [];
@@ -33,7 +47,7 @@ export class SuppliersService {
 
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     const [itemsRes, countRes] = await Promise.all([
-      this.db.query(
+      this.db.query<SupplierRecord>(
         `SELECT * FROM suppliers ${where} ORDER BY created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
         [...params, limit, offset],
       ),
@@ -51,8 +65,11 @@ export class SuppliersService {
     };
   }
 
-  async findOne(id: string) {
-    const res = await this.db.query('SELECT * FROM suppliers WHERE id = $1 LIMIT 1', [id]);
+  async findOne(id: string): Promise<SupplierRecord> {
+    const res = await this.db.query<SupplierRecord>(
+      'SELECT * FROM suppliers WHERE id = $1 LIMIT 1',
+      [id],
+    );
     if (res.rowCount === 0) throw new NotFoundException('Supplier not found');
     return res.rows[0];
   }
@@ -106,9 +123,14 @@ export class SuppliersService {
     return res.rows[0];
   }
 
-  async update(id: string, dto: UpdateSupplierDto, actor: AuthenticatedUser, ipAddress?: string) {
+  async update(
+    id: string,
+    dto: UpdateSupplierDto,
+    actor: AuthenticatedUser,
+    ipAddress?: string,
+  ): Promise<SupplierRecord> {
     await this.findOne(id);
-    const res = await this.db.query(
+    const res = await this.db.query<SupplierRecord>(
       `UPDATE suppliers
        SET company_name = COALESCE($1, company_name),
            contact_person = COALESCE($2, contact_person),
@@ -162,8 +184,8 @@ export class SuppliersService {
     return res.rows[0];
   }
 
-  async listProductQuotes(productId: string) {
-    const res = await this.db.query(
+  async listProductQuotes(productId: string): Promise<SupplierRecord[]> {
+    const res = await this.db.query<SupplierRecord>(
       `SELECT sq.*, s.supplier_code, s.company_name AS supplier_name, s.city, s.country
        FROM supplier_quotations sq
        JOIN suppliers s ON s.id = sq.supplier_id

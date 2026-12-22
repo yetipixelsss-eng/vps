@@ -28,7 +28,7 @@ export class CreateCategoryDto {
   @ApiProperty({ example: 'Table Lamps' })
   @IsString()
   @IsNotEmpty()
-  name: string;
+  name!: string;
 
   @ApiPropertyOptional({ example: 'table-lamps' })
   @IsString()
@@ -120,16 +120,16 @@ export class CreateProductDto {
   @ApiProperty({ example: 'VPS-HD-001' })
   @IsString()
   @IsNotEmpty()
-  vpsSku: string;
+  vpsSku!: string;
 
   @ApiProperty({ example: 'Hand-Hammered Brass Table Vase' })
   @IsString()
   @IsNotEmpty()
-  name: string;
+  name!: string;
 
   @ApiProperty()
   @IsUUID()
-  categoryId: string;
+  categoryId!: string;
 
   @ApiPropertyOptional()
   @IsUUID()
@@ -202,11 +202,11 @@ export class UpdateProductDto {
 export class UpdateProductStatusDto {
   @ApiProperty({ enum: PRODUCT_STATUSES })
   @IsIn(PRODUCT_STATUSES)
-  status: (typeof PRODUCT_STATUSES)[number];
+  status!: (typeof PRODUCT_STATUSES)[number];
 }
 
 export class AddProductImageDto {
-  @ApiProperty() @IsString() @IsNotEmpty() imageUrl: string;
+  @ApiProperty() @IsString() @IsNotEmpty() imageUrl!: string;
   @ApiPropertyOptional() @IsString() @IsOptional() altText?: string;
   @ApiPropertyOptional({ default: false }) @IsBoolean() @IsOptional() isPrimary?: boolean;
 }
@@ -215,5 +215,5 @@ export class ReorderProductImagesDto {
   @ApiProperty({ type: [String], description: 'Image IDs in desired display order' })
   @IsArray()
   @IsUUID('4', { each: true })
-  imageIds: string[];
+  imageIds!: string[];
 }

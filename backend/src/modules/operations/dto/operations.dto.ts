@@ -57,7 +57,7 @@ export class OperationsOrderListQueryDto extends PaginationQueryDto {
 }
 
 export class CreateDevelopmentDto {
-  @ApiProperty({ example: 'Custom Fluted Brass Planter' }) @IsString() @IsNotEmpty() title: string;
+  @ApiProperty({ example: 'Custom Fluted Brass Planter' }) @IsString() @IsNotEmpty() title!: string;
   @ApiPropertyOptional() @IsUUID() @IsOptional() buyerCompanyId?: string;
   @ApiPropertyOptional() @IsUUID() @IsOptional() referenceProductId?: string;
   @ApiPropertyOptional() @IsUUID() @IsOptional() merchandiserUserId?: string;
@@ -84,15 +84,15 @@ export class UpdateDevelopmentDto {
 }
 
 export class ConvertDevToProductDto {
-  @ApiProperty({ example: 'VPS-DEV-001' }) @IsString() @IsNotEmpty() vpsSku: string;
-  @ApiProperty() @IsUUID() categoryId: string;
+  @ApiProperty({ example: 'VPS-DEV-001' }) @IsString() @IsNotEmpty() vpsSku!: string;
+  @ApiProperty() @IsUUID() categoryId!: string;
 }
 
 export class CreateInspectionDto {
-  @ApiProperty() @IsUUID() orderId: string;
+  @ApiProperty() @IsUUID() orderId!: string;
   @ApiPropertyOptional() @IsUUID() @IsOptional() productId?: string;
   @ApiPropertyOptional() @IsDateString() @IsOptional() inspectionDate?: string;
-  @ApiProperty({ example: 100 }) @Type(() => Number) @IsInt() @Min(1) inspectedQuantity: number;
+  @ApiProperty({ example: 100 }) @Type(() => Number) @IsInt() @Min(1) inspectedQuantity!: number;
   @ApiPropertyOptional() @IsString() @IsOptional() defectsFound?: string;
   @ApiPropertyOptional() @IsString() @IsOptional() correctiveActions?: string;
   @ApiPropertyOptional({ enum: INSPECTION_OUTCOMES, default: 'Pending' }) @IsIn(INSPECTION_OUTCOMES) @IsOptional() outcome?: (typeof INSPECTION_OUTCOMES)[number];
@@ -110,8 +110,8 @@ export class UpdateInspectionDto {
 }
 
 export class CreateShipmentDto {
-  @ApiProperty() @IsUUID() orderId: string;
-  @ApiProperty({ example: 'Hamburg Port, Germany' }) @IsString() @IsNotEmpty() destination: string;
+  @ApiProperty() @IsUUID() orderId!: string;
+  @ApiProperty({ example: 'Hamburg Port, Germany' }) @IsString() @IsNotEmpty() destination!: string;
   @ApiPropertyOptional() @IsDateString() @IsOptional() estimatedDispatchDate?: string;
   @ApiPropertyOptional() @IsDateString() @IsOptional() actualDispatchDate?: string;
   @ApiPropertyOptional({ example: 'Maersk Line' }) @IsString() @IsOptional() carrierName?: string;

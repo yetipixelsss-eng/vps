@@ -17,6 +17,52 @@ import {
   ReviseQuotationDto,
 } from './dto/quotations.dto';
 
+export interface AdminQuotationListItem {
+  id: string;
+  quotation_number: string;
+  rfq_id: string | null;
+  custom_sourcing_id: string | null;
+  buyer_company_id: string;
+  created_by_user_id: string;
+  current_version: number;
+  status: string;
+  currency: string;
+  incoterms: string | null;
+  payment_terms: string | null;
+  packaging_conditions: string | null;
+  general_remarks: string | null;
+  valid_until: string | null;
+  sent_at: Date | null;
+  viewed_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+  buyer_company_name: string;
+  rfq_number: string | null;
+}
+
+export interface BuyerQuotationListItem {
+  id: string;
+  quotation_number: string;
+  rfq_id: string | null;
+  rfq_number: string | null;
+  current_version: number;
+  status: string;
+  currency: string;
+  incoterms: string | null;
+  payment_terms: string | null;
+  valid_until: string | null;
+  sent_at: Date | null;
+  viewed_at: Date | null;
+  created_at: Date;
+}
+
+export interface QuotationPage<T> {
+  items: T[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
 @Injectable()
 export class QuotationsService {
   constructor(
@@ -146,13 +192,17 @@ export class QuotationsService {
     return this.getById(created);
   }
 
-  async listAdmin(status?: string, page = 1, limit = 20) {
+  async listAdmin(
+    status?: string,
+    page = 1,
+    limit = 20,
+  ): Promise<QuotationPage<AdminQuotationListItem>> {
     const offset = (page - 1) * limit;
     const params: unknown[] = [];
     const where = status ? (params.push(status), 'WHERE q.status = $1') : '';
 
     const [itemsRes, countRes] = await Promise.all([
-      this.db.query(
+      this.db.query<AdminQuotationListItem>(
         `SELECT q.*, c.company_name AS buyer_company_name, r.rfq_number
          FROM quotations q
          JOIN companies c ON c.id = q.buyer_company_id
@@ -403,11 +453,15 @@ export class QuotationsService {
 
   // ---------- Buyer Portal Quotation Interface ----------
 
-  async listBuyerQuotations(buyer: AuthenticatedUser, page = 1, limit = 20) {
+  async listBuyerQuotations(
+    buyer: AuthenticatedUser,
+    page = 1,
+    limit = 20,
+  ): Promise<QuotationPage<BuyerQuotationListItem>> {
     if (!buyer.companyId) return { items: [], total: 0, page, limit };
     const offset = (page - 1) * limit;
     const [itemsRes, countRes] = await Promise.all([
-      this.db.query(
+      this.db.query<BuyerQuotationListItem>(
         `SELECT q.id, q.quotation_number, q.rfq_id, r.rfq_number, q.current_version,
                 q.status, q.currency, q.incoterms, q.payment_terms, q.valid_until,
                 q.sent_at, q.viewed_at, q.created_at

@@ -44,13 +44,13 @@ export const CUSTOM_SOURCING_STATUSES = [
 export class RfqItemInputDto {
   @ApiProperty()
   @IsUUID()
-  productId: string;
+  productId!: string;
 
   @ApiProperty({ example: 250 })
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  quantity: number;
+  quantity!: number;
 
   @ApiPropertyOptional({ example: 14.5 })
   @Type(() => Number)
@@ -66,8 +66,8 @@ export class RfqItemInputDto {
 }
 
 export class ReferenceFileDto {
-  @ApiProperty() @IsString() @IsNotEmpty() url: string;
-  @ApiProperty() @IsString() @IsNotEmpty() originalName: string;
+  @ApiProperty() @IsString() @IsNotEmpty() url!: string;
+  @ApiProperty() @IsString() @IsNotEmpty() originalName!: string;
   @ApiPropertyOptional() @IsString() @IsOptional() mimeType?: string;
 }
 
@@ -85,7 +85,7 @@ export class CreateRfqDto {
   @ApiProperty({ example: 'Germany' })
   @IsString()
   @IsNotEmpty()
-  destinationCountry: string;
+  destinationCountry!: string;
 
   @ApiPropertyOptional({ example: '2026-09-30' })
   @IsDateString()
@@ -106,7 +106,7 @@ export class CreateRfqDto {
   @ArrayMinSize(1)
   @ValidateNested({ each: true })
   @Type(() => RfqItemInputDto)
-  items: RfqItemInputDto[];
+  items!: RfqItemInputDto[];
 
   @ApiPropertyOptional({ type: [ReferenceFileDto] })
   @IsArray()
@@ -124,13 +124,13 @@ export class CreateRfqDto {
 export class AssignRfqDto {
   @ApiProperty()
   @IsUUID()
-  assignedToUserId: string;
+  assignedToUserId!: string;
 }
 
 export class UpdateRfqStatusDto {
   @ApiProperty({ enum: RFQ_STATUSES })
   @IsIn(RFQ_STATUSES)
-  status: (typeof RFQ_STATUSES)[number];
+  status!: (typeof RFQ_STATUSES)[number];
 
   @ApiPropertyOptional()
   @IsString()
@@ -147,7 +147,7 @@ export class CreateCustomSourcingDto {
   @ApiProperty({ example: 'Hand-woven rattan pendant light 45cm diameter' })
   @IsString()
   @IsNotEmpty()
-  productDescription: string;
+  productDescription!: string;
 
   @ApiPropertyOptional({ example: 'Natural Cane / Rattan' })
   @IsString()
@@ -181,7 +181,7 @@ export class CreateCustomSourcingDto {
   @ApiProperty({ example: 'Netherlands' })
   @IsString()
   @IsNotEmpty()
-  destinationCountry: string;
+  destinationCountry!: string;
 
   @ApiPropertyOptional() @IsString() @IsOptional() additionalRequirements?: string;
 
@@ -213,7 +213,7 @@ export class UpdateCustomSourcingCrmDto {
 export class ConvertCustomSourcingDto {
   @ApiProperty({ description: 'Existing or newly created catalogue product ID to link in the RFQ' })
   @IsUUID()
-  productId: string;
+  productId!: string;
 
   @ApiPropertyOptional({ example: 300 })
   @Type(() => Number)

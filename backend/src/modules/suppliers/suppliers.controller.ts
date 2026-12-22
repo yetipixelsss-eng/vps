@@ -24,6 +24,7 @@ import {
   UpdateSupplierDto,
 } from './dto/suppliers.dto';
 import { SuppliersService } from './suppliers.service';
+import type { SupplierPage, SupplierRecord } from './suppliers.service';
 
 /**
  * Strictly internal-only supplier & vendor quotation APIs (BRD §6.6, §11.4, §11.5).
@@ -47,13 +48,13 @@ export class SuppliersController {
     @Query() pagination: PaginationQueryDto,
     @Query('search') search?: string,
     @Query('status') status?: string,
-  ) {
+  ): Promise<SupplierPage> {
     return this.suppliersService.list(search, status, pagination.page, pagination.limit);
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Get internal supplier profile & IP declaration' })
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
+  findOne(@Param('id', ParseUUIDPipe) id: string): Promise<SupplierRecord> {
     return this.suppliersService.findOne(id);
   }
 
@@ -74,13 +75,15 @@ export class SuppliersController {
     @Body() dto: UpdateSupplierDto,
     @CurrentUser() actor: AuthenticatedUser,
     @Req() req: Request,
-  ) {
+  ): Promise<SupplierRecord> {
     return this.suppliersService.update(id, dto, actor, req.ip);
   }
 
   @Get('products/:productId/quotes')
   @ApiOperation({ summary: 'Compare internal supplier quotations for a product' })
-  listProductQuotes(@Param('productId', ParseUUIDPipe) productId: string) {
+  listProductQuotes(
+    @Param('productId', ParseUUIDPipe) productId: string,
+  ): Promise<SupplierRecord[]> {
     return this.suppliersService.listProductQuotes(productId);
   }
 

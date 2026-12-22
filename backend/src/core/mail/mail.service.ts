@@ -23,6 +23,15 @@ interface NotificationRecipient {
   email: string;
 }
 
+export type NotificationRecord = Record<string, unknown>;
+
+export interface NotificationPage {
+  items: NotificationRecord[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
 /**
  * Renders editable notification templates, persists in-platform notifications,
  * and sends SMTP emails when MAIL_ENABLED=true (BRD §17).
@@ -215,10 +224,14 @@ export class MailService {
     }
   }
 
-  async listMyNotifications(userId: string, page = 1, limit = 20) {
+  async listMyNotifications(
+    userId: string,
+    page = 1,
+    limit = 20,
+  ): Promise<NotificationPage> {
     const offset = (page - 1) * limit;
     const [itemsRes, countRes] = await Promise.all([
-      this.db.query(
+      this.db.query<NotificationRecord>(
         `SELECT * FROM notifications
          WHERE user_id = $1
          ORDER BY created_at DESC, id DESC
@@ -233,8 +246,11 @@ export class MailService {
     return { items: itemsRes.rows, total: Number(countRes.rows[0].total), page, limit };
   }
 
-  async markRead(notificationId: string, userId: string) {
-    const res = await this.db.query(
+  async markRead(
+    notificationId: string,
+    userId: string,
+  ): Promise<NotificationRecord> {
+    const res = await this.db.query<NotificationRecord>(
       `UPDATE notifications
        SET is_read = true, read_at = NOW()
        WHERE id = $1 AND user_id = $2
@@ -245,16 +261,18 @@ export class MailService {
     return res.rows[0];
   }
 
-  async listTemplates() {
-    const res = await this.db.query('SELECT * FROM email_templates ORDER BY trigger_key ASC');
+  async listTemplates(): Promise<NotificationRecord[]> {
+    const res = await this.db.query<NotificationRecord>(
+      'SELECT * FROM email_templates ORDER BY trigger_key ASC',
+    );
     return res.rows;
   }
 
   async updateTemplate(
     triggerKey: string,
     data: { subject?: string; bodyHtml?: string; isActive?: boolean },
-  ) {
-    const res = await this.db.query(
+  ): Promise<NotificationRecord> {
+    const res = await this.db.query<NotificationRecord>(
       `UPDATE email_templates
        SET subject = COALESCE($1, subject),
            body_html = COALESCE($2, body_html),

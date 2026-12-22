@@ -4,6 +4,13 @@ import { AuditService } from '../../core/audit/audit.service';
 import { DatabaseService } from '../../core/database/database.service';
 import { UpdateSystemSettingDto } from './dto/system-settings.dto';
 
+export interface SystemSettingRecord {
+  key: string;
+  value: unknown;
+  description: string | null;
+  updated_at: Date;
+}
+
 const SYSTEM_SETTING_KEYS = [
   'require_buyer_admin_approval',
   'default_currency',
@@ -17,8 +24,8 @@ export class SystemSettingsService {
     private readonly audit: AuditService,
   ) {}
 
-  async list() {
-    const res = await this.db.query(
+  async list(): Promise<SystemSettingRecord[]> {
+    const res = await this.db.query<SystemSettingRecord>(
       `SELECT key, value, description, updated_at
        FROM system_settings
        WHERE key = ANY($1::text[])
@@ -33,7 +40,7 @@ export class SystemSettingsService {
     dto: UpdateSystemSettingDto,
     actor: AuthenticatedUser,
     ipAddress?: string,
-  ) {
+  ): Promise<SystemSettingRecord> {
     const isSupportedSetting = SYSTEM_SETTING_KEYS.some(
       (settingKey) => settingKey === key,
     );
@@ -55,7 +62,7 @@ export class SystemSettingsService {
       throw new BadRequestException('Invalid value for system setting');
     }
 
-    const res = await this.db.query(
+    const res = await this.db.query<SystemSettingRecord>(
       `UPDATE system_settings
        SET value = $1::jsonb, updated_at = NOW()
        WHERE key = $2

@@ -9,6 +9,7 @@ import {
 import { Roles } from '../../common/decorators/roles.decorator';
 import { UpdateSystemSettingDto } from './dto/system-settings.dto';
 import { SystemSettingsService } from './system-settings.service';
+import type { SystemSettingRecord } from './system-settings.service';
 
 @ApiTags('System Settings')
 @ApiBearerAuth()
@@ -19,7 +20,7 @@ export class SystemSettingsController {
 
   @Get()
   @ApiOperation({ summary: 'List configurable system settings' })
-  list() {
+  list(): Promise<SystemSettingRecord[]> {
     return this.settings.list();
   }
 
@@ -30,7 +31,7 @@ export class SystemSettingsController {
     @Body() dto: UpdateSystemSettingDto,
     @CurrentUser() actor: AuthenticatedUser,
     @Req() req: Request,
-  ) {
+  ): Promise<SystemSettingRecord> {
     return this.settings.update(key, dto, actor, req.ip);
   }
 }

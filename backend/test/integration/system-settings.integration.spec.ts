@@ -1,3 +1,4 @@
+import { describe, expect, it, jest } from "@jest/globals";
 import { ConfigService } from "@nestjs/config";
 import { Test } from "@nestjs/testing";
 import { RoleCode } from "../../src/common/constants/roles.enum";
@@ -43,7 +44,7 @@ describe("System settings database integration", () => {
     const poolEnd = jest.fn();
     Object.defineProperty(database, "pool", {
       value: {
-        connect: jest.fn().mockResolvedValue({ query, release }),
+        connect: jest.fn(async () => ({ query, release })),
         end: poolEnd,
       },
     });

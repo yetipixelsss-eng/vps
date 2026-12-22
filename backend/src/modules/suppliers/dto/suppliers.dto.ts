@@ -17,12 +17,12 @@ export class CreateSupplierDto {
   @ApiProperty({ example: 'Jaipur Artisans Exports Pvt. Ltd.' })
   @IsString()
   @IsNotEmpty()
-  companyName: string;
+  companyName!: string;
 
   @ApiProperty({ example: 'Vikram Singh' })
   @IsString()
   @IsNotEmpty()
-  contactPerson: string;
+  contactPerson!: string;
 
   @ApiPropertyOptional({ example: 'vikram@jaipurartisans.in' })
   @IsString()
@@ -122,13 +122,13 @@ export class UpdateSupplierDto {
 export class CreateSupplierQuotationDto {
   @ApiProperty()
   @IsUUID()
-  supplierId: string;
+  supplierId!: string;
 
   @ApiProperty({ example: 12.5 })
   @Type(() => Number)
   @IsNumber()
   @Min(0)
-  sourcePrice: number;
+  sourcePrice!: number;
 
   @ApiPropertyOptional({ example: 11.2 })
   @Type(() => Number)

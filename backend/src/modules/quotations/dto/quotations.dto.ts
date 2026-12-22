@@ -18,14 +18,14 @@ import {
 export class QuotationItemInputDto {
   @ApiPropertyOptional() @IsUUID() @IsOptional() rfqItemId?: string;
   @ApiPropertyOptional() @IsUUID() @IsOptional() productId?: string;
-  @ApiProperty({ example: 'VPS-HD-001' }) @IsString() @IsNotEmpty() vpsSku: string;
-  @ApiProperty({ example: 'Hand-Hammered Brass Vase' }) @IsString() @IsNotEmpty() productDescription: string;
+  @ApiProperty({ example: 'VPS-HD-001' }) @IsString() @IsNotEmpty() vpsSku!: string;
+  @ApiProperty({ example: 'Hand-Hammered Brass Vase' }) @IsString() @IsNotEmpty() productDescription!: string;
   @ApiPropertyOptional() @IsString() @IsOptional() material?: string;
   @ApiPropertyOptional() @IsString() @IsOptional() dimensions?: string;
   @ApiPropertyOptional() @IsString() @IsOptional() thumbnailUrl?: string;
-  @ApiProperty({ example: 250 }) @Type(() => Number) @IsInt() @Min(1) quotedQuantity: number;
+  @ApiProperty({ example: 250 }) @Type(() => Number) @IsInt() @Min(1) quotedQuantity!: number;
   @ApiPropertyOptional({ example: 100 }) @Type(() => Number) @IsInt() @Min(1) @IsOptional() moq?: number;
-  @ApiProperty({ example: 16.5 }) @Type(() => Number) @IsNumber() @Min(0) unitPrice: number;
+  @ApiProperty({ example: 16.5 }) @Type(() => Number) @IsNumber() @Min(0) unitPrice!: number;
   @ApiPropertyOptional({ default: 'USD' }) @IsString() @IsOptional() currency?: string;
   @ApiPropertyOptional({ example: '35-45 days' }) @IsString() @IsOptional() leadTime?: string;
   @ApiPropertyOptional() @IsString() @IsOptional() remarks?: string;
@@ -34,7 +34,7 @@ export class QuotationItemInputDto {
 export class CreateQuotationDto {
   @ApiPropertyOptional() @IsUUID() @IsOptional() rfqId?: string;
   @ApiPropertyOptional() @IsUUID() @IsOptional() customSourcingId?: string;
-  @ApiProperty() @IsUUID() buyerCompanyId: string;
+  @ApiProperty() @IsUUID() buyerCompanyId!: string;
   @ApiPropertyOptional({ default: 'USD' }) @IsString() @IsOptional() currency?: string;
   @ApiPropertyOptional({ example: 'FOB Mundra' }) @IsString() @IsOptional() incoterms?: string;
   @ApiPropertyOptional({ example: '30% Advance, 70% against BL' }) @IsString() @IsOptional() paymentTerms?: string;
@@ -47,7 +47,7 @@ export class CreateQuotationDto {
   @ArrayMinSize(1)
   @ValidateNested({ each: true })
   @Type(() => QuotationItemInputDto)
-  items: QuotationItemInputDto[];
+  items!: QuotationItemInputDto[];
 }
 
 export class ReviseQuotationDto {
@@ -68,15 +68,15 @@ export class ReviseQuotationDto {
   @ArrayMinSize(1)
   @ValidateNested({ each: true })
   @Type(() => QuotationItemInputDto)
-  items: QuotationItemInputDto[];
+  items!: QuotationItemInputDto[];
 }
 
 export class BuyerQuotationLineResponseDto {
-  @ApiProperty() @IsUUID() itemId: string;
+  @ApiProperty() @IsUUID() itemId!: string;
 
   @ApiProperty({ enum: ['Approved', 'Rejected', 'Revision Requested'] })
   @IsIn(['Approved', 'Rejected', 'Revision Requested'])
-  decision: 'Approved' | 'Rejected' | 'Revision Requested';
+  decision!: 'Approved' | 'Rejected' | 'Revision Requested';
 
   @ApiPropertyOptional() @Type(() => Number) @IsInt() @Min(1) @IsOptional() confirmedQuantity?: number;
   @ApiPropertyOptional() @IsString() @IsOptional() comment?: string;
@@ -88,5 +88,5 @@ export class RespondQuotationDto {
   @ArrayMinSize(1)
   @ValidateNested({ each: true })
   @Type(() => BuyerQuotationLineResponseDto)
-  decisions: BuyerQuotationLineResponseDto[];
+  decisions!: BuyerQuotationLineResponseDto[];
 }

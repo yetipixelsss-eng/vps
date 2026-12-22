@@ -18,6 +18,99 @@ import {
   UpdateCmsPageDto,
 } from './dto/cms.dto';
 
+export interface CmsPublishedPageSummary {
+  id: string;
+  slug: string;
+  page_type: string;
+  title: string;
+  summary: string | null;
+  seo_title: string | null;
+  seo_description: string | null;
+  published_at: Date | null;
+}
+
+export interface CmsPublishedPage extends CmsPublishedPageSummary {
+  content: Record<string, unknown>;
+  canonical_url: string | null;
+  og_image_url: string | null;
+  no_index: boolean;
+}
+
+export interface CmsPage extends CmsPublishedPage {
+  status: string;
+  preview_token: string | null;
+  author_user_id: string | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface CmsPageList {
+  items: CmsPage[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface CmsMenu {
+  location: string;
+  items: unknown;
+  updated_at: Date;
+}
+
+export interface ContactEnquiry {
+  id: string;
+  full_name: string;
+  company_name: string | null;
+  email: string;
+  phone: string | null;
+  country: string | null;
+  subject: string | null;
+  message: string;
+  status: string;
+  created_at: Date;
+}
+
+export interface ContactEnquiryList {
+  items: ContactEnquiry[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface SeoRedirect {
+  id: string;
+  from_path: string;
+  to_path: string;
+  status_code: number;
+  is_active: boolean;
+  created_at: Date;
+}
+
+export interface IpComplaint {
+  id: string;
+  complaint_number: string;
+  product_id: string | null;
+  product_reference: string;
+  complainant_name: string;
+  complainant_email: string;
+  complainant_company: string | null;
+  description: string;
+  evidence_files: unknown;
+  status: string;
+  investigation_notes: string | null;
+  resolution_notes: string | null;
+  resolved_by_user_id: string | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface IpComplaintList {
+  items: IpComplaint[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
 @Injectable()
 export class CmsService {
   constructor(
@@ -28,10 +121,12 @@ export class CmsService {
 
   // ---------- Public CMS & SEO ----------
 
-  async listPublishedPages(pageType?: string) {
+  async listPublishedPages(
+    pageType?: string,
+  ): Promise<CmsPublishedPageSummary[]> {
     const params: unknown[] = [];
     const typeFilter = pageType ? (params.push(pageType), 'AND page_type = $1') : '';
-    const res = await this.db.query(
+    const res = await this.db.query<CmsPublishedPageSummary>(
       `SELECT id, slug, page_type, title, summary, seo_title, seo_description, published_at
        FROM cms_pages
        WHERE status = 'Published' ${typeFilter}
@@ -41,8 +136,8 @@ export class CmsService {
     return res.rows;
   }
 
-  async getPublishedBySlug(slug: string) {
-    const res = await this.db.query(
+  async getPublishedBySlug(slug: string): Promise<CmsPublishedPage> {
+    const res = await this.db.query<CmsPublishedPage>(
       `SELECT id, slug, page_type, title, summary, content,
               seo_title, seo_description, canonical_url, og_image_url, no_index, published_at
        FROM cms_pages
@@ -54,8 +149,10 @@ export class CmsService {
     return res.rows[0];
   }
 
-  async getMenus() {
-    const res = await this.db.query('SELECT location, items, updated_at FROM cms_menus');
+  async getMenus(): Promise<Record<string, unknown>> {
+    const res = await this.db.query<CmsMenu>(
+      'SELECT location, items, updated_at FROM cms_menus',
+    );
     const result: Record<string, unknown> = {};
     for (const row of res.rows) {
       result[row.location] = row.items;
@@ -120,12 +217,16 @@ export class CmsService {
     return { message: 'Enquiry submitted successfully', ...res.rows[0] };
   }
 
-  async listContactEnquiries(status?: string, page = 1, limit = 20) {
+  async listContactEnquiries(
+    status?: string,
+    page = 1,
+    limit = 20,
+  ): Promise<ContactEnquiryList> {
     const params: unknown[] = [];
     const where = status ? (params.push(status), 'WHERE status = $1') : '';
     const offset = (page - 1) * limit;
     const [itemsRes, countRes] = await Promise.all([
-      this.db.query(
+      this.db.query<ContactEnquiry>(
         `SELECT id, full_name, company_name, email, phone, country, subject,
                 message, status, created_at
          FROM contact_enquiries ${where}
@@ -207,12 +308,16 @@ export class CmsService {
 
   // ---------- Admin CMS, Redirects & IP Investigation ----------
 
-  async listAdminPages(pageType?: string, page = 1, limit = 20) {
+  async listAdminPages(
+    pageType?: string,
+    page = 1,
+    limit = 20,
+  ): Promise<CmsPageList> {
     const params: unknown[] = [];
     const where = pageType ? (params.push(pageType), 'WHERE page_type = $1') : '';
     const offset = (page - 1) * limit;
     const [itemsRes, countRes] = await Promise.all([
-      this.db.query(
+      this.db.query<CmsPage>(
         `SELECT * FROM cms_pages ${where}
          ORDER BY updated_at DESC, id DESC
          LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
@@ -226,7 +331,10 @@ export class CmsService {
     return { items: itemsRes.rows, total: Number(countRes.rows[0].total), page, limit };
   }
 
-  async createPage(dto: CreateCmsPageDto, actor: AuthenticatedUser) {
+  async createPage(
+    dto: CreateCmsPageDto,
+    actor: AuthenticatedUser,
+  ): Promise<CmsPage> {
     const slug = dto.slug.trim().toLowerCase();
     const exists = await this.db.query('SELECT id FROM cms_pages WHERE slug = $1', [slug]);
     if ((exists.rowCount ?? 0) > 0) {
@@ -234,7 +342,7 @@ export class CmsService {
     }
 
     const previewToken = crypto.randomBytes(16).toString('hex');
-    const res = await this.db.query(
+    const res = await this.db.query<CmsPage>(
       `INSERT INTO cms_pages (
         slug, page_type, title, summary, content, seo_title, seo_description,
         canonical_url, og_image_url, no_index, status, preview_token, author_user_id
@@ -268,8 +376,12 @@ export class CmsService {
     return res.rows[0];
   }
 
-  async updatePage(id: string, dto: UpdateCmsPageDto, actor: AuthenticatedUser) {
-    const res = await this.db.query(
+  async updatePage(
+    id: string,
+    dto: UpdateCmsPageDto,
+    actor: AuthenticatedUser,
+  ): Promise<CmsPage> {
+    const res = await this.db.query<CmsPage>(
       `UPDATE cms_pages
        SET title = COALESCE($1, title),
            summary = COALESCE($2, summary),
@@ -306,14 +418,21 @@ export class CmsService {
     return res.rows[0];
   }
 
-  async previewPage(id: string) {
-    const res = await this.db.query('SELECT * FROM cms_pages WHERE id = $1 LIMIT 1', [id]);
+  async previewPage(id: string): Promise<CmsPage> {
+    const res = await this.db.query<CmsPage>(
+      'SELECT * FROM cms_pages WHERE id = $1 LIMIT 1',
+      [id],
+    );
     if (res.rowCount === 0) throw new NotFoundException('CMS page not found');
     return res.rows[0];
   }
 
-  async setPublishStatus(id: string, publish: boolean, actor: AuthenticatedUser) {
-    const res = await this.db.query(
+  async setPublishStatus(
+    id: string,
+    publish: boolean,
+    actor: AuthenticatedUser,
+  ): Promise<CmsPage> {
+    const res = await this.db.query<CmsPage>(
       `UPDATE cms_pages
        SET status = $1,
            published_at = CASE WHEN $2 THEN COALESCE(published_at, NOW()) ELSE published_at END,
@@ -334,8 +453,12 @@ export class CmsService {
     return res.rows[0];
   }
 
-  async updateMenu(location: 'header' | 'footer', items: unknown, actor: AuthenticatedUser) {
-    const res = await this.db.query(
+  async updateMenu(
+    location: 'header' | 'footer',
+    items: unknown,
+    actor: AuthenticatedUser,
+  ): Promise<CmsMenu> {
+    const res = await this.db.query<CmsMenu>(
       `INSERT INTO cms_menus (location, items, updated_at)
        VALUES ($1, $2::jsonb, NOW())
        ON CONFLICT (location) DO UPDATE SET items = EXCLUDED.items, updated_at = NOW()
@@ -352,13 +475,15 @@ export class CmsService {
     return res.rows[0];
   }
 
-  async listRedirects() {
-    const res = await this.db.query('SELECT * FROM seo_redirects ORDER BY created_at DESC');
+  async listRedirects(): Promise<SeoRedirect[]> {
+    const res = await this.db.query<SeoRedirect>(
+      'SELECT * FROM seo_redirects ORDER BY created_at DESC',
+    );
     return res.rows;
   }
 
-  async createRedirect(dto: CreateRedirectDto) {
-    const res = await this.db.query(
+  async createRedirect(dto: CreateRedirectDto): Promise<SeoRedirect> {
+    const res = await this.db.query<SeoRedirect>(
       `INSERT INTO seo_redirects (from_path, to_path, status_code)
        VALUES ($1, $2, $3)
        ON CONFLICT (from_path) DO UPDATE SET to_path = EXCLUDED.to_path, status_code = EXCLUDED.status_code
@@ -368,10 +493,13 @@ export class CmsService {
     return res.rows[0];
   }
 
-  async listIpComplaints(page = 1, limit = 20) {
+  async listIpComplaints(
+    page = 1,
+    limit = 20,
+  ): Promise<IpComplaintList> {
     const offset = (page - 1) * limit;
     const [itemsRes, countRes] = await Promise.all([
-      this.db.query(
+      this.db.query<IpComplaint>(
         `SELECT * FROM ip_complaints
          ORDER BY created_at DESC, id DESC
          LIMIT $1 OFFSET $2`,

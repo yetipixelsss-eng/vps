@@ -25,6 +25,14 @@ import {
   UpdateOrderStatusDto,
 } from './dto/orders.dto';
 import { OrdersService } from './orders.service';
+import type {
+  AdminOrderDetails,
+  BuyerOrderDetails,
+  OrderDocument,
+  OrderPage,
+  AdminOrderListItem,
+  BuyerOrderListItem,
+} from './orders.service';
 
 @ApiTags('Orders')
 @ApiBearerAuth()
@@ -40,7 +48,7 @@ export class OrdersController {
   listMy(
     @CurrentUser() buyer: AuthenticatedUser,
     @Query() pagination: PaginationQueryDto,
-  ) {
+  ): Promise<OrderPage<BuyerOrderListItem>> {
     return this.ordersService.listBuyerOrders(
       buyer,
       pagination.page,
@@ -54,7 +62,7 @@ export class OrdersController {
   getMy(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() buyer: AuthenticatedUser,
-  ) {
+  ): Promise<BuyerOrderDetails> {
     return this.ordersService.getBuyerOrder(id, buyer);
   }
 
@@ -71,7 +79,7 @@ export class OrdersController {
     @CurrentUser() actor: AuthenticatedUser,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
     @Req() req: Request,
-  ) {
+  ): Promise<AdminOrderDetails> {
     return this.ordersService.confirmFromQuotation(dto, actor, idempotencyKey, req.ip);
   }
 
@@ -88,7 +96,7 @@ export class OrdersController {
   listAdmin(
     @Query() pagination: PaginationQueryDto,
     @Query('status') status?: string,
-  ) {
+  ): Promise<OrderPage<AdminOrderListItem>> {
     return this.ordersService.listAdminOrders(status, pagination.page, pagination.limit);
   }
 
@@ -102,7 +110,9 @@ export class OrdersController {
   )
   @Get(':id')
   @ApiOperation({ summary: 'Get full CRM order with supplier allocations and all milestones' })
-  getAdmin(@Param('id', ParseUUIDPipe) id: string) {
+  getAdmin(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<AdminOrderDetails> {
     return this.ordersService.getAdminOrder(id);
   }
 
@@ -121,7 +131,7 @@ export class OrdersController {
     @Body() dto: UpdateOrderStatusDto,
     @CurrentUser() actor: AuthenticatedUser,
     @Req() req: Request,
-  ) {
+  ): Promise<AdminOrderDetails> {
     return this.ordersService.updateStatus(id, dto, actor, req.ip);
   }
 
@@ -139,7 +149,7 @@ export class OrdersController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: AttachOrderDocumentDto,
     @CurrentUser() actor: AuthenticatedUser,
-  ) {
+  ): Promise<OrderDocument> {
     return this.ordersService.attachDocument(id, dto, actor);
   }
 }

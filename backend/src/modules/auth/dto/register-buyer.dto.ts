@@ -30,26 +30,26 @@ export class RegisterBuyerDto {
   @ApiProperty({ example: 'Nordic Living GmbH' })
   @IsString()
   @IsNotEmpty()
-  companyName: string;
+  companyName!: string;
 
   @ApiProperty({ example: 'Elena Rostova' })
   @IsString()
   @IsNotEmpty()
-  contactPerson: string;
+  contactPerson!: string;
 
   @ApiProperty({ example: 'elena@nordicliving.de' })
   @IsEmail()
-  email: string;
+  email!: string;
 
   @ApiProperty({ example: '+49 30 1234567' })
   @IsString()
   @IsNotEmpty()
-  phone: string;
+  phone!: string;
 
   @ApiProperty({ example: 'Germany' })
   @IsString()
   @IsNotEmpty()
-  country: string;
+  country!: string;
 
   @ApiPropertyOptional({ example: 'https://nordicliving.de' })
   @IsUrl({ require_tld: true }, { message: 'website must be a valid URL' })
@@ -58,7 +58,7 @@ export class RegisterBuyerDto {
 
   @ApiProperty({ enum: BUYER_BUSINESS_TYPES, example: 'Importer' })
   @IsIn(BUYER_BUSINESS_TYPES)
-  businessType: (typeof BUYER_BUSINESS_TYPES)[number];
+  businessType!: (typeof BUYER_BUSINESS_TYPES)[number];
 
   @ApiPropertyOptional({ example: 'Home Décor, Lighting' })
   @IsString()
@@ -76,13 +76,13 @@ export class RegisterBuyerDto {
   @Matches(PASSWORD_PATTERN, {
     message: 'password must contain at least one letter and one number',
   })
-  password: string;
+  password!: string;
 
   @ApiProperty({ example: true })
   @IsBoolean()
-  termsAccepted: boolean;
+  termsAccepted!: boolean;
 
   @ApiProperty({ example: true })
   @IsBoolean()
-  privacyAccepted: boolean;
+  privacyAccepted!: boolean;
 }

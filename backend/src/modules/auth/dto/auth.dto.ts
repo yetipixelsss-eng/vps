@@ -16,12 +16,12 @@ import {
 export class LoginDto {
   @ApiProperty({ example: 'admin@vps-sourcing.com' })
   @IsEmail()
-  email: string;
+  email!: string;
 
   @ApiProperty({ example: 'Admin@12345!' })
   @IsString()
   @IsNotEmpty()
-  password: string;
+  password!: string;
 
   @ApiPropertyOptional({ example: '123456', description: 'Required when 2FA is enabled' })
   @IsString()
@@ -34,27 +34,27 @@ export class RefreshTokenDto {
   @ApiProperty()
   @IsString()
   @IsNotEmpty()
-  refreshToken: string;
+  refreshToken!: string;
 }
 
 export class VerifyEmailDto {
   @ApiProperty()
   @IsString()
   @IsNotEmpty()
-  token: string;
+  token!: string;
 }
 
 export class ForgotPasswordDto {
   @ApiProperty({ example: 'elena@nordicliving.de' })
   @IsEmail()
-  email: string;
+  email!: string;
 }
 
 export class ResetPasswordDto {
   @ApiProperty()
   @IsString()
   @IsNotEmpty()
-  token: string;
+  token!: string;
 
   @ApiProperty({ minLength: PASSWORD_MIN_LENGTH })
   @IsString()
@@ -63,24 +63,24 @@ export class ResetPasswordDto {
   @Matches(PASSWORD_PATTERN, {
     message: 'newPassword must contain at least one letter and one number',
   })
-  newPassword: string;
+  newPassword!: string;
 }
 
 export class Enable2faDto {
   @ApiProperty({ example: '123456' })
   @IsString()
   @Length(6, 6)
-  totpCode: string;
+  totpCode!: string;
 }
 
 export class Disable2faDto {
   @ApiProperty({ example: 'Admin@12345!' })
   @IsString()
   @IsNotEmpty()
-  password: string;
+  password!: string;
 
   @ApiProperty({ example: '123456' })
   @IsString()
   @Length(6, 6)
-  totpCode: string;
+  totpCode!: string;
 }

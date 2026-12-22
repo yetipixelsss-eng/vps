@@ -24,6 +24,11 @@ import {
   ReviseQuotationDto,
 } from './dto/quotations.dto';
 import { QuotationsService } from './quotations.service';
+import type {
+  AdminQuotationListItem,
+  BuyerQuotationListItem,
+  QuotationPage,
+} from './quotations.service';
 
 @ApiTags('Quotations')
 @ApiBearerAuth()
@@ -39,7 +44,7 @@ export class QuotationsController {
   listMy(
     @CurrentUser() buyer: AuthenticatedUser,
     @Query() pagination: PaginationQueryDto,
-  ) {
+  ): Promise<QuotationPage<BuyerQuotationListItem>> {
     return this.quotationsService.listBuyerQuotations(
       buyer,
       pagination.page,
@@ -117,7 +122,7 @@ export class QuotationsController {
   listAdmin(
     @Query() pagination: PaginationQueryDto,
     @Query('status') status?: string,
-  ) {
+  ): Promise<QuotationPage<AdminQuotationListItem>> {
     return this.quotationsService.listAdmin(status, pagination.page, pagination.limit);
   }
 

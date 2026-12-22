@@ -36,6 +36,29 @@ const PUBLIC_PRODUCT_SELECT = `
   p.created_at, p.updated_at
 `;
 
+export interface CategoryRecord {
+  id: string;
+  parent_id: string | null;
+  name: string;
+  slug: string;
+  description: string | null;
+  image_url: string | null;
+  sort_order: number;
+  is_active: boolean;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface ProductImageRecord {
+  id: string;
+  product_id: string;
+  image_url: string;
+  alt_text: string | null;
+  sort_order: number;
+  is_primary: boolean;
+  created_at: Date;
+}
+
 @Injectable()
 export class CatalogueService {
   constructor(
@@ -115,14 +138,17 @@ export class CatalogueService {
     return roots;
   }
 
-  async createCategory(dto: CreateCategoryDto, actor: AuthenticatedUser) {
+  async createCategory(
+    dto: CreateCategoryDto,
+    actor: AuthenticatedUser,
+  ): Promise<CategoryRecord> {
     const slug = this.toSlug(dto.slug || dto.name);
     const exists = await this.db.query('SELECT id FROM categories WHERE slug = $1', [slug]);
     if ((exists.rowCount ?? 0) > 0) {
       throw new ConflictException(`Category slug "${slug}" already exists`);
     }
 
-    const res = await this.db.query(
+    const res = await this.db.query<CategoryRecord>(
       `INSERT INTO categories (parent_id, name, slug, description, image_url, sort_order)
        VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING *`,
@@ -148,8 +174,12 @@ export class CatalogueService {
     return res.rows[0];
   }
 
-  async updateCategory(id: string, dto: UpdateCategoryDto, actor: AuthenticatedUser) {
-    const res = await this.db.query(
+  async updateCategory(
+    id: string,
+    dto: UpdateCategoryDto,
+    actor: AuthenticatedUser,
+  ): Promise<CategoryRecord> {
+    const res = await this.db.query<CategoryRecord>(
       `UPDATE categories
        SET name = COALESCE($1, name),
            parent_id = COALESCE($2, parent_id),
@@ -591,7 +621,10 @@ export class CatalogueService {
     return withImages;
   }
 
-  async addProductImage(productId: string, dto: AddProductImageDto) {
+  async addProductImage(
+    productId: string,
+    dto: AddProductImageDto,
+  ): Promise<ProductImageRecord> {
     const exists = await this.db.query('SELECT id FROM products WHERE id = $1', [productId]);
     if (exists.rowCount === 0) throw new NotFoundException('Product not found');
 
@@ -606,7 +639,7 @@ export class CatalogueService {
     );
     const nextOrder = (orderRes.rows[0].max_order ?? -1) + 1;
 
-    const inserted = await this.db.query(
+    const inserted = await this.db.query<ProductImageRecord>(
       `INSERT INTO product_images (product_id, image_url, alt_text, sort_order, is_primary)
        VALUES ($1, $2, $3, $4, $5)
        RETURNING *`,

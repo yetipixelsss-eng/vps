@@ -9,6 +9,95 @@ import { AuditService } from '../../core/audit/audit.service';
 import { DatabaseService } from '../../core/database/database.service';
 import { UpdateBuyerCrmDto, UpdateMyBuyerProfileDto } from './dto/buyers.dto';
 
+export interface BuyerSelfProfile {
+  id: string;
+  company_name: string;
+  business_type: string | null;
+  country: string;
+  website: string | null;
+  address: string | null;
+  product_interest: string | null;
+  is_active: boolean;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export interface BuyerSelfProfileUpdate {
+  id: string;
+  company_name: string;
+  business_type: string | null;
+  country: string;
+  website: string | null;
+  address: string | null;
+  product_interest: string | null;
+  updated_at: Date;
+}
+
+export interface BuyerSavedProduct {
+  id: string;
+  vps_sku: string;
+  slug: string;
+  name: string;
+  material: string | null;
+  finish: string | null;
+  colour: string | null;
+  moq: number | null;
+  short_description: string | null;
+  saved_at: Date;
+  primary_image: string | null;
+}
+
+export interface BuyerSavedProductsPage {
+  items: BuyerSavedProduct[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface BuyerCrmCompany {
+  id: string;
+  company_type: string;
+  company_name: string;
+  business_type: string | null;
+  country: string;
+  website: string | null;
+  address: string | null;
+  product_interest: string | null;
+  account_manager_id: string | null;
+  internal_notes: string | null;
+  is_active: boolean;
+  created_at: Date;
+  updated_at: Date;
+  account_manager_name: string | null;
+}
+
+export interface BuyerCrmListRow extends BuyerCrmCompany {
+  user_count: string;
+}
+
+export interface BuyerCrmContact {
+  id: string;
+  full_name: string;
+  email: string;
+  phone: string | null;
+  email_verified: boolean;
+  is_active: boolean;
+  is_approved: boolean;
+  last_login_at: Date | null;
+  created_at: Date;
+}
+
+export interface BuyerCrmProfile extends BuyerCrmCompany {
+  contacts: BuyerCrmContact[];
+}
+
+export interface BuyerCrmPage {
+  items: BuyerCrmListRow[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
 @Injectable()
 export class BuyersService {
   constructor(
@@ -18,11 +107,11 @@ export class BuyersService {
 
   // ---------- Buyer Self-Service Portal (Never exposes internal_notes) ----------
 
-  async getMyProfile(user: AuthenticatedUser) {
+  async getMyProfile(user: AuthenticatedUser): Promise<BuyerSelfProfile> {
     if (!user.companyId) {
       throw new NotFoundException('No buyer company linked to this account');
     }
-    const res = await this.db.query(
+    const res = await this.db.query<BuyerSelfProfile>(
       `SELECT id, company_name, business_type, country, website, address,
               product_interest, is_active, created_at, updated_at
        FROM companies
@@ -34,11 +123,14 @@ export class BuyersService {
     return res.rows[0];
   }
 
-  async updateMyProfile(user: AuthenticatedUser, dto: UpdateMyBuyerProfileDto) {
+  async updateMyProfile(
+    user: AuthenticatedUser,
+    dto: UpdateMyBuyerProfileDto,
+  ): Promise<BuyerSelfProfileUpdate> {
     if (!user.companyId) {
       throw new NotFoundException('No buyer company linked to this account');
     }
-    const res = await this.db.query(
+    const res = await this.db.query<BuyerSelfProfileUpdate>(
       `UPDATE companies
        SET company_name = COALESCE($1, company_name),
            business_type = COALESCE($2, business_type),
@@ -62,11 +154,15 @@ export class BuyersService {
     return res.rows[0];
   }
 
-  async listSavedProducts(user: AuthenticatedUser, page = 1, limit = 20) {
+  async listSavedProducts(
+    user: AuthenticatedUser,
+    page = 1,
+    limit = 20,
+  ): Promise<BuyerSavedProductsPage> {
     if (!user.companyId) return { items: [], total: 0, page, limit };
     const offset = (page - 1) * limit;
     const [itemsRes, countRes] = await Promise.all([
-      this.db.query(
+      this.db.query<BuyerSavedProduct>(
         `SELECT p.id, p.vps_sku, p.slug, p.name, p.material, p.finish, p.colour,
                 p.moq, p.short_description, bsp.created_at AS saved_at,
                 (SELECT image_url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order ASC LIMIT 1) AS primary_image
@@ -118,7 +214,11 @@ export class BuyersService {
 
   // ---------- Internal VPS CRM Buyer Management ----------
 
-  async listBuyersCrm(search?: string, page = 1, limit = 20) {
+  async listBuyersCrm(
+    search?: string,
+    page = 1,
+    limit = 20,
+  ): Promise<BuyerCrmPage> {
     const offset = (page - 1) * limit;
     const params: unknown[] = [];
     let searchSql = '';
@@ -128,7 +228,7 @@ export class BuyersService {
     }
 
     const [itemsRes, countRes] = await Promise.all([
-      this.db.query(
+      this.db.query<BuyerCrmListRow>(
         `SELECT c.*,
                 am.full_name AS account_manager_name,
                 (SELECT COUNT(*) FROM users u WHERE u.company_id = c.id) AS user_count
@@ -153,8 +253,8 @@ export class BuyersService {
     };
   }
 
-  async getBuyerCrm(companyId: string) {
-    const companyRes = await this.db.query(
+  async getBuyerCrm(companyId: string): Promise<BuyerCrmProfile> {
+    const companyRes = await this.db.query<BuyerCrmCompany>(
       `SELECT c.*, am.full_name AS account_manager_name
        FROM companies c
        LEFT JOIN users am ON am.id = c.account_manager_id
@@ -164,7 +264,7 @@ export class BuyersService {
     );
     if (companyRes.rowCount === 0) throw new NotFoundException('Buyer company not found');
 
-    const contactsRes = await this.db.query(
+    const contactsRes = await this.db.query<BuyerCrmContact>(
       `SELECT id, full_name, email, phone, email_verified, is_active, is_approved, last_login_at, created_at
        FROM users
        WHERE company_id = $1
