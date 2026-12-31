@@ -80,6 +80,24 @@ describe('QuotationsService (PDF & Access Control)', () => {
     ).rejects.toThrow(ForbiddenException);
   });
 
+  it('hides draft quotation PDFs from buyers', async () => {
+    jest.spyOn(service, 'getById').mockResolvedValue({
+      id: 'q1',
+      buyer_company_id: 'comp-mine',
+      status: 'Draft',
+    } as any);
+
+    await expect(
+      service.generatePdf('q1', {
+        id: 'b1',
+        email: 'b@co.com',
+        fullName: 'Buyer',
+        role: RoleCode.BUYER,
+        companyId: 'comp-mine',
+      }),
+    ).rejects.toThrow(NotFoundException);
+  });
+
   it('notifies buyer users after a quotation is sent', async () => {
     const quotation = {
       id: 'q1',
@@ -209,6 +227,7 @@ describe('QuotationsService (PDF & Access Control)', () => {
             quotation_number: 'QTN-2026-0001',
             rfq_number: 'RFQ-2026-0001',
             buyer_company_id: 'comp-mine',
+            status: 'Sent',
             buyer_company_name: 'Nordic Living GmbH',
             buyer_country: 'Germany',
             created_at: new Date(),

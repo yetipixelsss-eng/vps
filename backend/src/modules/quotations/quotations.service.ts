@@ -616,8 +616,13 @@ export class QuotationsService {
     caller: AuthenticatedUser,
   ): Promise<{ filename: string; buffer: Buffer }> {
     const q = await this.getById(id);
-    if (caller.role === RoleCode.BUYER && q.buyer_company_id !== caller.companyId) {
-      throw new ForbiddenException('You do not have access to this quotation');
+    if (caller.role === RoleCode.BUYER) {
+      if (q.buyer_company_id !== caller.companyId) {
+        throw new ForbiddenException('You do not have access to this quotation');
+      }
+      if (q.status === 'Draft') {
+        throw new NotFoundException('Quotation not found');
+      }
     }
 
     const latest = q.versions[0];

@@ -326,6 +326,7 @@ The browser calls the Nest API; the backend validates and authorizes requests, s
 ### Data and upload protections
 
 - Public catalogue serializers omit supplier and internal cost data; buyer services scope data to the buyer's company.
+- Buyer quotation details and PDF downloads are company-scoped; Draft quotations are not available through buyer-facing detail or PDF access.
 - Upload policy separates public folders (`products`, `cms`) from private procurement/document folders. The service enforces role/folder policy, allowed file extensions, content signatures, and a maximum upload size (default 15 MB, configurable with `MAX_FILE_SIZE_MB`). Private download URLs are short-lived and authorization-checked.
 - Cloudinary is mandatory in production configuration. When credentials are absent in development, storage uses the local upload directory (`LOCAL_UPLOAD_DIR`, default `./uploads`).
 - No malware-scanning integration is established by the reviewed source.
