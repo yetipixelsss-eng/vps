@@ -26,15 +26,24 @@ describe('RolesGuard', () => {
     expect(guard.canActivate(mockContext())).toBe(true);
   });
 
-  it('blocks supplier accounts in MVP', () => {
+  it('blocks suppliers from routes without explicit supplier access', () => {
     jest
       .spyOn(reflector, 'getAllAndOverride')
       .mockReturnValueOnce(false)
-      .mockReturnValueOnce([RoleCode.BUYER]);
+      .mockReturnValueOnce(undefined);
 
     expect(() =>
       guard.canActivate(mockContext({ id: '1', role: RoleCode.SUPPLIER })),
     ).toThrow(ForbiddenException);
+  });
+
+  it('allows suppliers only on routes explicitly assigned to suppliers', () => {
+    jest
+      .spyOn(reflector, 'getAllAndOverride')
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce([RoleCode.SUPPLIER]);
+
+    expect(guard.canActivate(mockContext({ id: '1', role: RoleCode.SUPPLIER }))).toBe(true);
   });
 
   it('blocks buyers from admin-only routes', () => {

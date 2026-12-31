@@ -1,15 +1,17 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import { loadAppEnv, validateAppEnv } from './config/env.config';
 import { AuditModule } from './core/audit/audit.module';
+import { AppCacheModule } from './core/cache/app-cache.module';
+import { WorkspaceCacheInterceptor } from './core/cache/workspace-cache.interceptor';
+import { CloudinaryModule } from './core/cloudinary/cloudinary.module';
 import { DatabaseModule } from './core/database/database.module';
 import { MailModule } from './core/mail/mail.module';
 import { StorageModule } from './core/storage/storage.module';
-import { SupabaseModule } from './core/supabase/supabase.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BuyersModule } from './modules/buyers/buyers.module';
 import { CatalogueModule } from './modules/catalogue/catalogue.module';
@@ -25,7 +27,7 @@ import { UsersModule } from './modules/users/users.module';
 
 /**
  * Root application module wiring rate limiting, global JWT + RBAC guards,
- * audit logging, PostgreSQL + Supabase, Storage, Mail, and all BRD modules.
+ * audit logging, PostgreSQL, Cloudinary Storage, Mail, and all BRD modules.
  */
 @Module({
   imports: [
@@ -43,8 +45,9 @@ import { UsersModule } from './modules/users/users.module';
         },
       ],
     }),
+    AppCacheModule,
     DatabaseModule,
-    SupabaseModule,
+    CloudinaryModule,
     StorageModule,
     MailModule,
     AuditModule,
@@ -62,6 +65,7 @@ import { UsersModule } from './modules/users/users.module';
     OperationsModule,
   ],
   providers: [
+    { provide: APP_INTERCEPTOR, useClass: WorkspaceCacheInterceptor },
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },

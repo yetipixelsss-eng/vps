@@ -47,6 +47,11 @@ export class CreateInternalUserDto {
   @IsUUID()
   @IsOptional()
   companyId?: string;
+
+  @ApiPropertyOptional({ description: 'Required supplier UUID when creating a supplier account' })
+  @IsUUID()
+  @IsOptional()
+  supplierId?: string;
 }
 
 export class UpdateUserRoleDto {

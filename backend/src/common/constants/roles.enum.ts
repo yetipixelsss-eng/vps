@@ -1,6 +1,6 @@
 /**
  * Canonical 9 platform roles defined in BRD §3.1.
- * Note: SUPPLIER has no MVP login access (reserved for Phase 7).
+ * Supplier access is limited to routes explicitly authorized for that role.
  */
 export enum RoleCode {
   SUPER_ADMIN = 'super_admin',

@@ -11,8 +11,8 @@ import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { ROLES_KEY } from '../decorators/roles.decorator';
 
 /**
- * Enforces RBAC permissions on routes decorated with @Roles(...)
- * and blocks Supplier accounts in MVP (BRD §3.1).
+ * Enforces RBAC permissions on decorated routes and requires explicit
+ * supplier-role authorization for supplier accounts.
  */
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -33,14 +33,14 @@ export class RolesGuard implements CanActivate {
       return false;
     }
 
-    if (user.role === RoleCode.SUPPLIER) {
-      throw new ForbiddenException('Supplier portal access is not enabled in MVP');
-    }
-
     const requiredRoles = this.reflector.getAllAndOverride<RoleCode[]>(ROLES_KEY, [
       context.getHandler(),
       context.getClass(),
     ]);
+
+    if (user.role === RoleCode.SUPPLIER && !requiredRoles?.includes(RoleCode.SUPPLIER)) {
+      throw new ForbiddenException('You do not have permission to access this resource');
+    }
 
     if (!requiredRoles || requiredRoles.length === 0) {
       return true;

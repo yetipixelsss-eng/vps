@@ -4,14 +4,16 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
-} from '@nestjs/common';
-import { parse } from 'csv-parse/sync';
-import { stringify } from 'csv-stringify/sync';
-import PDFDocument = require('pdfkit');
-import { RoleCode } from '../../common/constants/roles.enum';
-import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
-import { AuditService } from '../../core/audit/audit.service';
-import { DatabaseService } from '../../core/database/database.service';
+} from "@nestjs/common";
+import { parse } from "csv-parse/sync";
+import { stringify } from "csv-stringify/sync";
+import PDFDocument = require("pdfkit");
+import { RoleCode } from "../../common/constants/roles.enum";
+import { AuthenticatedUser } from "../../common/decorators/current-user.decorator";
+import { AuditService } from "../../core/audit/audit.service";
+import { AppCacheService } from "../../core/cache/app-cache.service";
+import { CloudinaryService } from "../../core/cloudinary/cloudinary.service";
+import { DatabaseService } from "../../core/database/database.service";
 import {
   AddProductImageDto,
   AdminProductQueryDto,
@@ -21,7 +23,7 @@ import {
   PublicProductQueryDto,
   UpdateCategoryDto,
   UpdateProductDto,
-} from './dto/catalogue.dto';
+} from "./dto/catalogue.dto";
 
 /**
  * Explicitly enumerates public-safe product columns so supplier identity,
@@ -36,6 +38,32 @@ const PUBLIC_PRODUCT_SELECT = `
   p.created_at, p.updated_at
 `;
 
+const PRODUCT_IMAGES_JOIN = `
+  LEFT JOIN LATERAL (
+    SELECT COALESCE(
+      json_agg(
+        json_build_object(
+          'id', pi.id,
+          'product_id', pi.product_id,
+          'image_url', pi.image_url,
+          'alt_text', pi.alt_text,
+          'sort_order', pi.sort_order,
+          'is_primary', pi.is_primary
+        )
+        ORDER BY pi.is_primary DESC, pi.sort_order ASC, pi.created_at ASC
+      ),
+      '[]'::json
+    ) AS images
+    FROM product_images pi
+    WHERE pi.product_id = p.id
+  ) product_images ON TRUE
+`;
+
+const CATEGORY_CACHE_KEYS = [
+  "catalogue:categories:active",
+  "catalogue:categories:all",
+] as const;
+
 export interface CategoryRecord {
   id: string;
   parent_id: string | null;
@@ -47,6 +75,12 @@ export interface CategoryRecord {
   is_active: boolean;
   created_at: Date;
   updated_at: Date;
+}
+
+type CategoryListRecord = Omit<CategoryRecord, "created_at" | "updated_at">;
+
+export interface CategoryTree extends CategoryListRecord {
+  subcategories: CategoryListRecord[];
 }
 
 export interface ProductImageRecord {
@@ -64,14 +98,16 @@ export class CatalogueService {
   constructor(
     private readonly db: DatabaseService,
     private readonly audit: AuditService,
+    private readonly cloudinary: CloudinaryService,
+    private readonly cache: AppCacheService,
   ) {}
 
   private toSlug(input: string): string {
     return input
       .toLowerCase()
       .trim()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '');
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
   }
 
   private isStatusAdmin(actor: AuthenticatedUser): boolean {
@@ -88,39 +124,47 @@ export class CatalogueService {
   ): (typeof PRODUCT_STATUSES)[number] {
     const normalized = requested?.trim();
     if (this.isStatusAdmin(actor)) {
-      return PRODUCT_STATUSES.includes(normalized as (typeof PRODUCT_STATUSES)[number])
+      return PRODUCT_STATUSES.includes(
+        normalized as (typeof PRODUCT_STATUSES)[number],
+      )
         ? (normalized as (typeof PRODUCT_STATUSES)[number])
-        : 'Draft';
+        : "Draft";
     }
-    return normalized === 'Under Review' ? 'Under Review' : 'Draft';
+    return normalized === "Under Review" ? "Under Review" : "Draft";
   }
 
   private sortClause(sort?: string): string {
     switch (sort) {
-      case 'name_asc':
-        return 'ORDER BY p.name ASC';
-      case 'name_desc':
-        return 'ORDER BY p.name DESC';
-      case 'moq_asc':
-        return 'ORDER BY p.moq ASC NULLS LAST, p.created_at DESC';
+      case "name_asc":
+        return "ORDER BY p.name ASC";
+      case "name_desc":
+        return "ORDER BY p.name DESC";
+      case "moq_asc":
+        return "ORDER BY p.moq ASC NULLS LAST, p.created_at DESC";
       default:
-        return 'ORDER BY p.is_featured DESC, p.created_at DESC';
+        return "ORDER BY p.is_featured DESC, p.created_at DESC";
     }
   }
 
   // ---------- Categories ----------
 
   async listCategories(includeInactive = false) {
-    const where = includeInactive ? '' : 'WHERE is_active = true';
-    const res = await this.db.query(
+    const cacheKey = includeInactive
+      ? CATEGORY_CACHE_KEYS[1]
+      : CATEGORY_CACHE_KEYS[0];
+    const cached = await this.cache.get<CategoryTree[]>(cacheKey);
+    if (cached) return cached;
+
+    const where = includeInactive ? "" : "WHERE is_active = true";
+    const res = await this.db.query<CategoryListRecord>(
       `SELECT id, parent_id, name, slug, description, image_url, sort_order, is_active
        FROM categories ${where}
        ORDER BY sort_order ASC, name ASC`,
     );
 
     const rows = res.rows;
-    const byParent = new Map<string, any[]>();
-    const roots: any[] = [];
+    const byParent = new Map<string, CategoryListRecord[]>();
+    const roots: CategoryTree[] = [];
 
     for (const row of rows) {
       if (row.parent_id) {
@@ -135,7 +179,12 @@ export class CatalogueService {
     for (const root of roots) {
       root.subcategories = byParent.get(root.id) ?? [];
     }
+    await this.cache.set(cacheKey, roots);
     return roots;
+  }
+
+  private async invalidateCategoryLists(): Promise<void> {
+    await Promise.all(CATEGORY_CACHE_KEYS.map((key) => this.cache.delete(key)));
   }
 
   async createCategory(
@@ -143,7 +192,10 @@ export class CatalogueService {
     actor: AuthenticatedUser,
   ): Promise<CategoryRecord> {
     const slug = this.toSlug(dto.slug || dto.name);
-    const exists = await this.db.query('SELECT id FROM categories WHERE slug = $1', [slug]);
+    const exists = await this.db.query(
+      "SELECT id FROM categories WHERE slug = $1",
+      [slug],
+    );
     if ((exists.rowCount ?? 0) > 0) {
       throw new ConflictException(`Category slug "${slug}" already exists`);
     }
@@ -162,11 +214,12 @@ export class CatalogueService {
       ],
     );
 
+    await this.invalidateCategoryLists();
     await this.audit.log({
       actorUserId: actor.id,
       actorRole: actor.role,
-      action: 'CATEGORY_CREATED',
-      entityType: 'category',
+      action: "CATEGORY_CREATED",
+      entityType: "category",
       entityId: res.rows[0].id,
       metadata: { name: dto.name, slug },
     });
@@ -200,13 +253,14 @@ export class CatalogueService {
         id,
       ],
     );
-    if (res.rowCount === 0) throw new NotFoundException('Category not found');
+    if (res.rowCount === 0) throw new NotFoundException("Category not found");
 
+    await this.invalidateCategoryLists();
     await this.audit.log({
       actorUserId: actor.id,
       actorRole: actor.role,
-      action: 'CATEGORY_UPDATED',
-      entityType: 'category',
+      action: "CATEGORY_UPDATED",
+      entityType: "category",
       entityId: id,
     });
 
@@ -257,7 +311,8 @@ export class CatalogueService {
       conditions.push(`p.is_featured = $${params.length}`);
     }
 
-    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const where =
+      conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
     return { where, params };
   }
 
@@ -287,26 +342,32 @@ export class CatalogueService {
     const offset = (query.page - 1) * query.limit;
     const orderBy = this.sortClause(query.sort);
 
-    const [itemsRes, countRes] = await Promise.all([
-      this.db.query(
-        `SELECT ${PUBLIC_PRODUCT_SELECT}
-         FROM products p
-         JOIN categories c ON c.id = p.category_id
-         LEFT JOIN categories sc ON sc.id = p.subcategory_id
-         ${where}
-         ${orderBy}
-         LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
-        [...params, query.limit, offset],
-      ),
-      this.db.query<{ total: string }>(
-        `SELECT COUNT(*) AS total FROM products p ${where}`,
-        params,
-      ),
-    ]);
-
+    const itemsRes = await this.db.query(
+      `SELECT ${PUBLIC_PRODUCT_SELECT}, product_images.images AS images,
+              COUNT(*) OVER() AS total_count
+       FROM products p
+       JOIN categories c ON c.id = p.category_id
+       LEFT JOIN categories sc ON sc.id = p.subcategory_id
+       ${PRODUCT_IMAGES_JOIN}
+       ${where}
+       ${orderBy}
+       LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      [...params, query.limit, offset],
+    );
+    const total = itemsRes.rows.length
+      ? Number(itemsRes.rows[0].total_count)
+      : Number(
+          (
+            await this.db.query<{ total: string }>(
+              `SELECT COUNT(*) AS total FROM products p ${where}`,
+              params,
+            )
+          ).rows[0].total,
+        );
+    const items = itemsRes.rows.map(({ total_count: _totalCount, ...item }) => item);
     return {
-      items: await this.attachImages(itemsRes.rows),
-      total: Number(countRes.rows[0].total),
+      items,
+      total,
       page: query.page,
       limit: query.limit,
     };
@@ -315,22 +376,25 @@ export class CatalogueService {
   async getPublicProduct(idOrSlug: string) {
     const isUuid = /^[0-9a-f-]{36}$/i.test(idOrSlug);
     const res = await this.db.query(
-      `SELECT ${PUBLIC_PRODUCT_SELECT}
+      `SELECT ${PUBLIC_PRODUCT_SELECT}, product_images.images AS images
        FROM products p
        JOIN categories c ON c.id = p.category_id
        LEFT JOIN categories sc ON sc.id = p.subcategory_id
-       WHERE p.status = 'Active' AND ${isUuid ? 'p.id = $1' : 'p.slug = $1'}
+       ${PRODUCT_IMAGES_JOIN}
+       WHERE p.status = 'Active' AND ${isUuid ? "p.id = $1" : "p.slug = $1"}
        LIMIT 1`,
       [idOrSlug],
     );
-    if (res.rowCount === 0) throw new NotFoundException('Active product not found');
-    const [withImages] = await this.attachImages(res.rows);
-    return withImages;
+    if (res.rowCount === 0)
+      throw new NotFoundException("Active product not found");
+    return res.rows[0];
   }
 
   async comparePublicProducts(ids: string[]) {
     if (ids.length < 2 || ids.length > 5) {
-      throw new BadRequestException('Provide between 2 and 5 product IDs to compare');
+      throw new BadRequestException(
+        "Provide between 2 and 5 product IDs to compare",
+      );
     }
     const res = await this.db.query(
       `SELECT ${PUBLIC_PRODUCT_SELECT}
@@ -343,56 +407,72 @@ export class CatalogueService {
     return this.attachImages(res.rows);
   }
 
-  async generatePublicSpecPdf(id: string): Promise<{ filename: string; buffer: Buffer }> {
+  async generatePublicSpecPdf(
+    id: string,
+  ): Promise<{ filename: string; buffer: Buffer }> {
     const product = await this.getPublicProduct(id);
 
     const buffer = await new Promise<Buffer>((resolve, reject) => {
-      const doc = new PDFDocument({ margin: 48, size: 'A4' });
+      const doc = new PDFDocument({ margin: 48, size: "A4" });
       const chunks: Buffer[] = [];
-      doc.on('data', (c) => chunks.push(c));
-      doc.on('end', () => resolve(Buffer.concat(chunks)));
-      doc.on('error', reject);
+      doc.on("data", (c) => chunks.push(c));
+      doc.on("end", () => resolve(Buffer.concat(chunks)));
+      doc.on("error", reject);
 
-      doc.fontSize(18).fillColor('#0F172A').text('VARIANT PRODUCTS SOURCING INC.');
-      doc.fontSize(10).fillColor('#475569').text('Product Specification Sheet (B2B Reference)');
+      doc
+        .fontSize(18)
+        .fillColor("#0F172A")
+        .text("VARIANT PRODUCTS SOURCING INC.");
+      doc
+        .fontSize(10)
+        .fillColor("#475569")
+        .text("Product Specification Sheet (B2B Reference)");
       doc.moveDown(1);
 
-      doc.fontSize(16).fillColor('#1E3A8A').text(product.name);
-      doc.fontSize(11).fillColor('#334155').text(`VPS SKU: ${product.vps_sku}`);
-      doc.text(`Category: ${product.category_name}${product.subcategory_name ? ` / ${product.subcategory_name}` : ''}`);
+      doc.fontSize(16).fillColor("#1E3A8A").text(product.name);
+      doc.fontSize(11).fillColor("#334155").text(`VPS SKU: ${product.vps_sku}`);
+      doc.text(
+        `Category: ${product.category_name}${product.subcategory_name ? ` / ${product.subcategory_name}` : ""}`,
+      );
       doc.moveDown(0.8);
 
       const specs: Array<[string, string]> = [
-        ['Material', product.material || '—'],
-        ['Finish', product.finish || '—'],
-        ['Colour', product.colour || '—'],
+        ["Material", product.material || "—"],
+        ["Finish", product.finish || "—"],
+        ["Colour", product.colour || "—"],
         [
-          'Dimensions',
+          "Dimensions",
           product.length || product.width || product.height
-            ? `${product.length ?? '-'} × ${product.width ?? '-'} × ${product.height ?? '-'} ${product.dimension_unit ?? 'cm'}`
-            : '—',
+            ? `${product.length ?? "-"} × ${product.width ?? "-"} × ${product.height ?? "-"} ${product.dimension_unit ?? "cm"}`
+            : "—",
         ],
-        ['Weight', product.weight ? `${product.weight}` : '—'],
-        ['Minimum Order Qty (MOQ)', product.moq ? `${product.moq} units` : '—'],
+        ["Weight", product.weight ? `${product.weight}` : "—"],
+        ["Minimum Order Qty (MOQ)", product.moq ? `${product.moq} units` : "—"],
       ];
 
       for (const [label, val] of specs) {
-        doc.fontSize(10).fillColor('#64748B').text(`${label}: `, { continued: true });
-        doc.fillColor('#0F172A').text(val);
+        doc
+          .fontSize(10)
+          .fillColor("#64748B")
+          .text(`${label}: `, { continued: true });
+        doc.fillColor("#0F172A").text(val);
       }
 
       if (product.short_description || product.full_description) {
         doc.moveDown(0.8);
-        doc.fontSize(12).fillColor('#0F172A').text('Description');
-        doc.fontSize(10).fillColor('#334155').text(product.full_description || product.short_description);
+        doc.fontSize(12).fillColor("#0F172A").text("Description");
+        doc
+          .fontSize(10)
+          .fillColor("#334155")
+          .text(product.full_description || product.short_description);
       }
 
       doc.moveDown(1.5);
       doc
         .fontSize(8)
-        .fillColor('#64748B')
+        .fillColor("#64748B")
         .text(
-          'Disclaimer: Displayed for B2B discovery and sourcing reference. Availability and final specifications are subject to confirmation via official VPS quotation.',
+          "Disclaimer: Displayed for B2B discovery and sourcing reference. Availability and final specifications are subject to confirmation via official VPS quotation.",
         );
 
       doc.end();
@@ -408,36 +488,51 @@ export class CatalogueService {
     const offset = (query.page - 1) * query.limit;
     const orderBy = this.sortClause(query.sort);
 
-    const [itemsRes, countRes] = await Promise.all([
-      this.db.query(
-        `SELECT p.*, c.name AS category_name, sc.name AS subcategory_name,
-                s.supplier_code, s.company_name AS supplier_name
-         FROM products p
-         JOIN categories c ON c.id = p.category_id
-         LEFT JOIN categories sc ON sc.id = p.subcategory_id
-         LEFT JOIN suppliers s ON s.id = p.supplier_id
-         ${where}
-         ${orderBy}
-         LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
-        [...params, query.limit, offset],
-      ),
-      this.db.query<{ total: string }>(
-        `SELECT COUNT(*) AS total FROM products p ${where}`,
-        params,
-      ),
-    ]);
+    const itemsRes = await this.db.query(
+      `SELECT p.*, c.name AS category_name, sc.name AS subcategory_name,
+              s.supplier_code, s.company_name AS supplier_name,
+              product_images.images AS images,
+              COUNT(*) OVER() AS total_count
+       FROM products p
+       JOIN categories c ON c.id = p.category_id
+       LEFT JOIN categories sc ON sc.id = p.subcategory_id
+       LEFT JOIN suppliers s ON s.id = p.supplier_id
+       ${PRODUCT_IMAGES_JOIN}
+       ${where}
+       ${orderBy}
+       LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      [...params, query.limit, offset],
+    );
+    const total = itemsRes.rows.length
+      ? Number(itemsRes.rows[0].total_count)
+      : Number(
+          (
+            await this.db.query<{ total: string }>(
+              `SELECT COUNT(*) AS total FROM products p ${where}`,
+              params,
+            )
+          ).rows[0].total,
+        );
+    const items = itemsRes.rows.map(({ total_count: _totalCount, ...item }) => item);
 
     return {
-      items: await this.attachImages(itemsRes.rows),
-      total: Number(countRes.rows[0].total),
+      items,
+      total,
       page: query.page,
       limit: query.limit,
     };
   }
 
-  async createProduct(dto: CreateProductDto, actor: AuthenticatedUser, ipAddress?: string) {
+  async createProduct(
+    dto: CreateProductDto,
+    actor: AuthenticatedUser,
+    ipAddress?: string,
+  ) {
     const sku = dto.vpsSku.trim().toUpperCase();
-    const existing = await this.db.query('SELECT id FROM products WHERE vps_sku = $1', [sku]);
+    const existing = await this.db.query(
+      "SELECT id FROM products WHERE vps_sku = $1",
+      [sku],
+    );
     if ((existing.rowCount ?? 0) > 0) {
       throw new ConflictException(`VPS SKU "${sku}" already exists`);
     }
@@ -478,7 +573,7 @@ export class CatalogueService {
           dto.supplierId ?? null,
           dto.supplierReference ?? null,
           dto.sourceCost ?? null,
-          dto.sourceCurrency ?? 'INR',
+          dto.sourceCurrency ?? "INR",
           dto.internalMargin ?? null,
           dto.internalRemarks ?? null,
         ],
@@ -500,8 +595,8 @@ export class CatalogueService {
     await this.audit.log({
       actorUserId: actor.id,
       actorRole: actor.role,
-      action: 'PRODUCT_CREATED',
-      entityType: 'product',
+      action: "PRODUCT_CREATED",
+      entityType: "product",
       entityId: created.id,
       metadata: { vpsSku: sku, status: created.status },
       ipAddress,
@@ -572,13 +667,13 @@ export class CatalogueService {
         id,
       ],
     );
-    if (res.rowCount === 0) throw new NotFoundException('Product not found');
+    if (res.rowCount === 0) throw new NotFoundException("Product not found");
 
     await this.audit.log({
       actorUserId: actor.id,
       actorRole: actor.role,
-      action: 'PRODUCT_UPDATED',
-      entityType: 'product',
+      action: "PRODUCT_UPDATED",
+      entityType: "product",
       entityId: id,
       ipAddress,
     });
@@ -594,7 +689,9 @@ export class CatalogueService {
     ipAddress?: string,
   ) {
     if (!this.isStatusAdmin(actor)) {
-      throw new ForbiddenException('Only Admin or Super Admin can change product publication status');
+      throw new ForbiddenException(
+        "Only Admin or Super Admin can change product publication status",
+      );
     }
 
     const res = await this.db.query(
@@ -605,13 +702,13 @@ export class CatalogueService {
        RETURNING *`,
       [status, id],
     );
-    if (res.rowCount === 0) throw new NotFoundException('Product not found');
+    if (res.rowCount === 0) throw new NotFoundException("Product not found");
 
     await this.audit.log({
       actorUserId: actor.id,
       actorRole: actor.role,
-      action: 'PRODUCT_STATUS_UPDATED',
-      entityType: 'product',
+      action: "PRODUCT_STATUS_UPDATED",
+      entityType: "product",
       entityId: id,
       metadata: { status },
       ipAddress,
@@ -625,16 +722,20 @@ export class CatalogueService {
     productId: string,
     dto: AddProductImageDto,
   ): Promise<ProductImageRecord> {
-    const exists = await this.db.query('SELECT id FROM products WHERE id = $1', [productId]);
-    if (exists.rowCount === 0) throw new NotFoundException('Product not found');
+    const exists = await this.db.query(
+      "SELECT id FROM products WHERE id = $1",
+      [productId],
+    );
+    if (exists.rowCount === 0) throw new NotFoundException("Product not found");
 
     if (dto.isPrimary) {
-      await this.db.query('UPDATE product_images SET is_primary = false WHERE product_id = $1', [
-        productId,
-      ]);
+      await this.db.query(
+        "UPDATE product_images SET is_primary = false WHERE product_id = $1",
+        [productId],
+      );
     }
     const orderRes = await this.db.query<{ max_order: number | null }>(
-      'SELECT MAX(sort_order) AS max_order FROM product_images WHERE product_id = $1',
+      "SELECT MAX(sort_order) AS max_order FROM product_images WHERE product_id = $1",
       [productId],
     );
     const nextOrder = (orderRes.rows[0].max_order ?? -1) + 1;
@@ -643,7 +744,13 @@ export class CatalogueService {
       `INSERT INTO product_images (product_id, image_url, alt_text, sort_order, is_primary)
        VALUES ($1, $2, $3, $4, $5)
        RETURNING *`,
-      [productId, dto.imageUrl, dto.altText ?? null, nextOrder, dto.isPrimary ?? nextOrder === 0],
+      [
+        productId,
+        dto.imageUrl,
+        dto.altText ?? null,
+        nextOrder,
+        dto.isPrimary ?? nextOrder === 0,
+      ],
     );
     return inserted.rows[0];
   }
@@ -659,32 +766,35 @@ export class CatalogueService {
         );
       }
     });
-    return { message: 'Images reordered', imageIds };
+    return { message: "Images reordered", imageIds };
   }
 
   async deleteImage(productId: string, imageId: string) {
     const res = await this.db.query(
-      'DELETE FROM product_images WHERE id = $1 AND product_id = $2 RETURNING id',
+      "DELETE FROM product_images WHERE id = $1 AND product_id = $2 RETURNING id",
       [imageId, productId],
     );
-    if (res.rowCount === 0) throw new NotFoundException('Image not found');
-    return { message: 'Image removed' };
+    if (res.rowCount === 0) throw new NotFoundException("Image not found");
+    return { message: "Image removed" };
   }
 
   async importCsv(buffer: Buffer, actor: AuthenticatedUser) {
-    const rows = parse(buffer.toString('utf8'), {
-      columns: true,
+    const rows = parse(buffer.toString("utf8"), {
+      columns: (headers) =>
+        headers.map((header) => header.trim().toLowerCase()),
       skip_empty_lines: true,
       trim: true,
     }) as Record<string, string>[];
 
     if (rows.length === 0) {
-      throw new BadRequestException('CSV file contains no rows');
+      throw new BadRequestException("CSV file contains no rows");
     }
 
-    const catRes = await this.db.query<{ id: string; slug: string; name: string }>(
-      'SELECT id, slug, name FROM categories',
-    );
+    const catRes = await this.db.query<{
+      id: string;
+      slug: string;
+      name: string;
+    }>("SELECT id, slug, name FROM categories");
     const catMap = new Map<string, string>();
     for (const c of catRes.rows) {
       catMap.set(c.slug.toLowerCase(), c.id);
@@ -692,40 +802,71 @@ export class CatalogueService {
     }
 
     const isAdmin = this.isStatusAdmin(actor);
+    const preparedRows = rows.map((row, index) => {
+      const sku = (row.vps_sku || row.sku || "").trim().toUpperCase();
+      const name = (row.name || row.product_name || "").trim();
+      const categoryValue = (
+        row.category?.trim() ||
+        row.category_slug?.trim() ||
+        ""
+      ).toLowerCase();
+      const categoryId = catMap.get(categoryValue || "other");
+
+      if (!sku || !name || !categoryId) {
+        throw new BadRequestException(
+          `Invalid CSV row (missing vps_sku, name, or valid category): ${JSON.stringify(row)}`,
+        );
+      }
+
+      const statusInput = (row.status || "").trim();
+      const requestedStatus = statusInput
+        ? PRODUCT_STATUSES.find(
+            (status) => status.toLowerCase() === statusInput.toLowerCase(),
+          )
+        : undefined;
+      if (statusInput && !requestedStatus) {
+        throw new BadRequestException(
+          `Invalid product status "${statusInput}" in CSV row ${index + 1}`,
+        );
+      }
+
+      return {
+        sku,
+        name,
+        categoryId,
+        shortDescription: row.short_description || null,
+        material: row.material || null,
+        finish: row.finish || null,
+        colour: row.colour || null,
+        moq: row.moq ? Number(row.moq) : null,
+        status: this.resolveCreateStatus(requestedStatus, actor),
+        sourceCost: row.source_cost ? Number(row.source_cost) : null,
+        internalRemarks: row.internal_remarks || null,
+        allowUpdateStatus: isAdmin && requestedStatus !== undefined,
+      };
+    });
+
+    const imageUrls = new Map<string, string>();
+    const missingImageSkus: string[] = [];
+    const imageLookupSkipped = !this.cloudinary.isConfigured();
+    if (!imageLookupSkipped) {
+      const uniqueSkus = [...new Set(preparedRows.map((row) => row.sku))];
+      const foundImageUrls =
+        await this.cloudinary.getProductImageUrls(uniqueSkus);
+      for (const sku of uniqueSkus) {
+        const imageUrl = foundImageUrls.get(sku);
+        if (imageUrl) {
+          imageUrls.set(sku, imageUrl);
+        } else {
+          missingImageSkus.push(sku);
+        }
+      }
+    }
+
     let upserted = 0;
     await this.db.transaction(async (client) => {
-      for (const row of rows) {
-        const sku = (row.vps_sku || row.sku || '').trim().toUpperCase();
-        const name = (row.name || row.product_name || '').trim();
-        const categoryValue = (
-          row.category?.trim() ||
-          row.category_slug?.trim() ||
-          ''
-        ).toLowerCase();
-        const catKey = categoryValue || 'other';
-        const categoryId = catMap.get(catKey);
-
-        if (!sku || !name || !categoryId) {
-          throw new BadRequestException(
-            `Invalid CSV row (missing vps_sku, name, or valid category): ${JSON.stringify(row)}`,
-          );
-        }
-
-        const requestedStatus = (row.status || '').trim();
-        if (
-          requestedStatus &&
-          !PRODUCT_STATUSES.includes(requestedStatus as (typeof PRODUCT_STATUSES)[number])
-        ) {
-          throw new BadRequestException(
-            `Invalid product status "${requestedStatus}" in CSV row ${upserted + 1}`,
-          );
-        }
-        const insertStatus = this.resolveCreateStatus(requestedStatus, actor);
-        const allowUpdateStatus =
-          isAdmin &&
-          PRODUCT_STATUSES.includes(requestedStatus as (typeof PRODUCT_STATUSES)[number]);
-
-        const slug = this.toSlug(`${name}-${sku}`);
+      for (const row of preparedRows) {
+        const slug = this.toSlug(`${row.name}-${row.sku}`);
         const result = await client.query(
           `INSERT INTO products (
             vps_sku, slug, name, category_id, short_description, material, finish, colour,
@@ -744,24 +885,39 @@ export class CatalogueService {
           WHERE products.category_id = EXCLUDED.category_id
           RETURNING id`,
           [
-            sku,
+            row.sku,
             slug,
-            name,
-            categoryId,
-            row.short_description || null,
-            row.material || null,
-            row.finish || null,
-            row.colour || null,
-            row.moq ? Number(row.moq) : null,
-            insertStatus,
-            row.source_cost ? Number(row.source_cost) : null,
-            row.internal_remarks || null,
-            allowUpdateStatus,
+            row.name,
+            row.categoryId,
+            row.shortDescription,
+            row.material,
+            row.finish,
+            row.colour,
+            row.moq,
+            row.status,
+            row.sourceCost,
+            row.internalRemarks,
+            row.allowUpdateStatus,
           ],
         );
         if (result.rowCount === 0) {
           throw new ConflictException(
-            `Product SKU "${sku}" already belongs to a different category`,
+            `Product SKU "${row.sku}" already belongs to a different category`,
+          );
+        }
+        const imageUrl = imageUrls.get(row.sku);
+        if (imageUrl) {
+          await client.query(
+            `INSERT INTO product_images (product_id, image_url, alt_text, sort_order, is_primary)
+             SELECT $1, $2, $3, COALESCE(MAX(sort_order) + 1, 0),
+                    NOT COALESCE(BOOL_OR(is_primary), false)
+             FROM product_images
+             WHERE product_id = $1
+             HAVING NOT EXISTS (
+               SELECT 1 FROM product_images
+               WHERE product_id = $1 AND image_url = $2
+             )`,
+            [result.rows[0].id, imageUrl, row.name],
           );
         }
         upserted++;
@@ -771,12 +927,18 @@ export class CatalogueService {
     await this.audit.log({
       actorUserId: actor.id,
       actorRole: actor.role,
-      action: 'PRODUCTS_CSV_IMPORTED',
-      entityType: 'product',
+      action: "PRODUCTS_CSV_IMPORTED",
+      entityType: "product",
       metadata: { rowsUpserted: upserted },
     });
 
-    return { message: `Imported ${upserted} product records`, count: upserted };
+    return {
+      message: `Imported ${upserted} product records`,
+      count: upserted,
+      imagesLinked: imageUrls.size,
+      missingImageSkus,
+      imageLookupSkipped,
+    };
   }
 
   async exportCsv(): Promise<string> {

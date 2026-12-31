@@ -8,9 +8,10 @@ import {
   Post,
   Query,
   Req,
+  Res,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Request } from 'express';
+import { Request, Response } from 'express';
 import { RoleCode } from '../../common/constants/roles.enum';
 import {
   AuthenticatedUser,
@@ -18,6 +19,7 @@ import {
 } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
+import { StorageService } from '../../core/storage/storage.service';
 import {
   CreateInternalUserDto,
   UpdateUserRoleDto,
@@ -37,12 +39,25 @@ import type {
 @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN)
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly storage: StorageService,
+  ) {}
 
   @Get('roles')
   @ApiOperation({ summary: 'List all 9 BRD roles and permission definitions' })
   listRoles(): Promise<UserRoleRecord[]> {
     return this.usersService.listRoles();
+  }
+
+  @Get('audit-logs/export-pdf')
+  @ApiOperation({ summary: 'Generate and download a private PDF audit report' })
+  async exportAuditReport(@Res() res: Response): Promise<void> {
+    const { filename, buffer } = await this.usersService.generateAuditReportPdf();
+    await this.storage.storeGeneratedFile(buffer, filename, 'application/pdf', 'general');
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.send(buffer);
   }
 
   @Get('audit-logs')

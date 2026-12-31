@@ -6,6 +6,8 @@ dist/
 build/
 .next/
 out/
+.vercel/
+*.tsbuildinfo
 
 # Testing
 coverage/
@@ -27,7 +29,7 @@ Thumbs.db
 
 # IDE
 .idea/
-.vscode/
+/.vscode/
 
 # Temporary files
 *.tmp

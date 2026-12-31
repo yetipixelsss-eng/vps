@@ -10,8 +10,8 @@ export class HealthController {
 
   @Public()
   @Get()
-  @ApiOperation({ summary: 'Check API, PostgreSQL, and Supabase health' })
-  @ApiResponse({ status: 200, description: 'Service, database, and Supabase status' })
+  @ApiOperation({ summary: 'Check API, PostgreSQL, and Cloudinary health' })
+  @ApiResponse({ status: 200, description: 'Service, database, and Cloudinary status' })
   check(): Promise<HealthStatus> {
     return this.healthService.check();
   }

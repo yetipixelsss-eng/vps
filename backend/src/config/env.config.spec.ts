@@ -21,6 +21,54 @@ describe('environment configuration validation', () => {
     ).toThrow(/TRUST_PROXY_HOPS must be a non-negative integer/);
   });
 
+  it.each(['http://redis.example', 'not-a-url'])(
+    'rejects an invalid Redis URL: %s',
+    (url) => {
+      expect(() =>
+        validateAppEnv({ ...validEnvironment, REDIS_URL: url }),
+      ).toThrow(/REDIS_URL must be a valid/);
+    },
+  );
+
+  it('accepts a Redis URL and rejects an invalid category cache TTL', () => {
+    expect(
+      validateAppEnv({
+        ...validEnvironment,
+        REDIS_URL: 'rediss://cache.example:6379',
+        CATEGORY_CACHE_TTL_SECONDS: '120',
+      }),
+    ).toBeTruthy();
+
+    expect(() =>
+      validateAppEnv({
+        ...validEnvironment,
+        CATEGORY_CACHE_TTL_SECONDS: '0',
+      }),
+    ).toThrow(/CATEGORY_CACHE_TTL_SECONDS must be an integer/);
+  });
+
+  it('requires TLS for Redis in production', () => {
+    expect(() =>
+      validateAppEnv({
+        ...validEnvironment,
+        NODE_ENV: 'production',
+        REDIS_URL: 'redis://cache.example:6379',
+        CLOUDINARY_CLOUD_NAME: 'vps-cloud',
+        CLOUDINARY_API_KEY: '123456789012345',
+        CLOUDINARY_API_SECRET: 'real-cloudinary-secret',
+      }),
+    ).toThrow(/REDIS_URL must use rediss:\/\/ in production/);
+  });
+
+  it('rejects workspace cache TTLs above five minutes', () => {
+    expect(() =>
+      validateAppEnv({
+        ...validEnvironment,
+        WORKSPACE_CACHE_TTL_SECONDS: '301',
+      }),
+    ).toThrow(/WORKSPACE_CACHE_TTL_SECONDS must be an integer between 1 and 300/);
+  });
+
   it('rejects a missing JWT access secret', () => {
     expect(() =>
       validateAppEnv({ ...validEnvironment, JWT_ACCESS_SECRET: '' }),
@@ -47,18 +95,37 @@ describe('environment configuration validation', () => {
     ).toThrow(/must not be a placeholder/);
   });
 
-  it('requires both Supabase URL and Service Role key when Supabase is enabled', () => {
+  it('requires all Cloudinary credentials when Cloudinary is partially configured', () => {
     expect(() =>
-      validateAppEnv({ ...validEnvironment, SUPABASE_URL: 'https://project.supabase.co' }),
-    ).toThrow(/Configure both SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY/);
+      validateAppEnv({ ...validEnvironment, CLOUDINARY_CLOUD_NAME: 'cloud-name' }),
+    ).toThrow(/Configure CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET/);
   });
 
-  it('accepts Supabase being disabled when both values are empty', () => {
+  it('accepts Cloudinary being disabled in development when all values are empty', () => {
     expect(
       validateAppEnv({
         ...validEnvironment,
-        SUPABASE_URL: '',
-        SUPABASE_SERVICE_ROLE_KEY: '',
+        NODE_ENV: 'development',
+        CLOUDINARY_CLOUD_NAME: '',
+        CLOUDINARY_API_KEY: '',
+        CLOUDINARY_API_SECRET: '',
+      }),
+    ).toBeTruthy();
+  });
+
+  it('requires Cloudinary credentials in production', () => {
+    expect(() =>
+      validateAppEnv({ ...validEnvironment, NODE_ENV: 'production' }),
+    ).toThrow(/Cloudinary credentials are required when NODE_ENV is production/);
+  });
+
+  it('accepts complete Cloudinary credentials', () => {
+    expect(
+      validateAppEnv({
+        ...validEnvironment,
+        CLOUDINARY_CLOUD_NAME: 'vps-cloud',
+        CLOUDINARY_API_KEY: '123456789012345',
+        CLOUDINARY_API_SECRET: 'real-cloudinary-secret',
       }),
     ).toBeTruthy();
   });

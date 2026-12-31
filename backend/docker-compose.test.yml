@@ -1,0 +1,14 @@
+services:
+  postgres-test:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: vps_test
+      POSTGRES_USER: vps_test_user
+      POSTGRES_PASSWORD: "${VPS_TEST_DB_PASSWORD:?Set a local-only VPS_TEST_DB_PASSWORD}"
+    ports:
+      - "127.0.0.1:55432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vps_test_user -d vps_test"]
+      interval: 3s
+      timeout: 5s
+      retries: 20

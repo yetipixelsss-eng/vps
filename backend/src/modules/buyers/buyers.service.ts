@@ -216,16 +216,26 @@ export class BuyersService {
 
   async listBuyersCrm(
     search?: string,
+    country?: string,
+    activeOnly = false,
     page = 1,
     limit = 20,
   ): Promise<BuyerCrmPage> {
     const offset = (page - 1) * limit;
     const params: unknown[] = [];
-    let searchSql = '';
-    if (search) {
+    const conditions = ["c.company_type = 'BUYER'"];
+    if (search?.trim()) {
       params.push(`%${search.trim()}%`);
-      searchSql = `AND (c.company_name ILIKE $1 OR c.country ILIKE $1)`;
+      conditions.push(
+        `(c.company_name ILIKE $${params.length} OR c.country ILIKE $${params.length})`,
+      );
     }
+    if (country?.trim()) {
+      params.push(country.trim());
+      conditions.push(`c.country = $${params.length}`);
+    }
+    if (activeOnly) conditions.push('c.is_active = true');
+    const whereSql = conditions.join(' AND ');
 
     const [itemsRes, countRes] = await Promise.all([
       this.db.query<BuyerCrmListRow>(
@@ -234,13 +244,13 @@ export class BuyersService {
                 (SELECT COUNT(*) FROM users u WHERE u.company_id = c.id) AS user_count
          FROM companies c
          LEFT JOIN users am ON am.id = c.account_manager_id
-         WHERE c.company_type = 'BUYER' ${searchSql}
+         WHERE ${whereSql}
          ORDER BY c.created_at DESC
          LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
         [...params, limit, offset],
       ),
       this.db.query<{ total: string }>(
-        `SELECT COUNT(*) AS total FROM companies c WHERE c.company_type = 'BUYER' ${searchSql}`,
+        `SELECT COUNT(*) AS total FROM companies c WHERE ${whereSql}`,
         params,
       ),
     ]);
@@ -251,6 +261,19 @@ export class BuyersService {
       page,
       limit,
     };
+  }
+
+  async listBuyerCountries(): Promise<string[]> {
+    const result = await this.db.query<{ country: string }>(
+      `SELECT DISTINCT country
+       FROM companies
+       WHERE company_type = 'BUYER'
+         AND is_active = true
+         AND country IS NOT NULL
+         AND BTRIM(country) <> ''
+       ORDER BY country ASC`,
+    );
+    return result.rows.map(({ country }) => country);
   }
 
   async getBuyerCrm(companyId: string): Promise<BuyerCrmProfile> {

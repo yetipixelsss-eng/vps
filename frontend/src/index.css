@@ -1,0 +1,37 @@
+:root {
+  font-family: 'DM Sans Variable', system-ui, sans-serif;
+  color: #091747;
+  background: #ffffff;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  font-weight: 400;
+  --ink: #091747;
+  --blue: #0d2c8e;
+  --accent: #1746a2;
+  --sky: #3b82f6;
+  --mist: #e6f0ff;
+  --muted: #64749b;
+  --line: rgba(13, 44, 142, .14);
+  --paper: #ffffff;
+  --purple: #0d2c8e;
+  --purple-dark: #091747;
+  --control-height: 44px;
+  --control-radius: 8px;
+  --focus-ring: 2px solid #3b82f6;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; line-height: 1.5; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: 0.68; }
+button svg,
+a svg { flex: 0 0 auto; }
+:where(button, a, input, select, textarea):focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+::selection { background: #0d2c8e; color: #e6f0ff; }

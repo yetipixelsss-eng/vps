@@ -1,94 +1,77 @@
-<div align="center">
+# VPS — Variant Products Sourcing
 
-# Variant Products Sourcing Inc. (VPS)
-### Corporate Website & Integrated B2B Sourcing Management Platform
+VPS is a business-to-business sourcing and procurement platform that connects international buyers with Indian suppliers. It brings public product discovery, buyer sourcing requests, staff-led supplier coordination, quotations, and order operations into one application.
 
-**Client:** Variant Products Sourcing Inc. (Admin: Tushar Kumar Arya) · **Proposal To:** Yeti Pixel · **Spec:** BRD v1.0  
-**Audience:** International Buyers · **Sourcing Origin:** India · **Type:** B2B Sourcing, RFQ, Quotation, CRM & Order Platform
+> **Scope:** VPS is an enquiry-led B2B platform. It is not a consumer shopping cart, online checkout, or payment-processing system.
 
-[![Stack](https://img.shields.io/badge/Stack-Next.js%20%7C%20NestJS%20%7C%20PostgreSQL-0F172A?style=flat-square)](#tech-stack--benchmarks)
-[![Scope](https://img.shields.io/badge/Scope-6%20Core%20Modules%20%7C%209%20Roles-1E3A8A?style=flat-square)](#platform-modules--roadmap)
-[![Workflow](https://img.shields.io/badge/Model-B2B%20RFQ%20%E2%86%92%20Quote%20%E2%86%92%20Order-065F46?style=flat-square)](#core-commercial-workflow)
-[![Plan](https://img.shields.io/badge/Docs-Full%20Project%20Plan-4338CA?style=flat-square)](./docs/project-plan.md)
-[![Documentation](https://img.shields.io/badge/Docs-Documentation%20Index-0F766E?style=flat-square)](./docs/README.md)
+## 1. Project Overview
 
-</div>
+The platform supports the commercial journey from catalogue discovery through sourcing and quotation to controlled order creation and fulfillment updates. It serves buyers and internal VPS teams while protecting supplier and commercial information from unauthorized disclosure.
 
----
+## 2. Business Model
 
-## Overview
+Buyers discover products or submit custom sourcing requests. VPS staff coordinate supplier sourcing, prepare and send quotations, and manage the order after commercial checks. Buyer acceptance of a quotation alone does not create an order: confirmation requires a buyer purchase-order reference and confirmation of commercial terms and supplier availability.
 
-**VPS** is an integrated international B2B sourcing and procurement platform connecting global buyers with Indian manufacturing clusters. **It is not a B2C e-commerce store** (no retail cart or online payment checkout in MVP). Every public experience, buyer workflow, and internal CRM operation runs on a **single unified backend and PostgreSQL database**.
+## 3. Core Capabilities
 
-[![Figure 1: Primary Commercial Conversion Flow](./docs/diagrams/01-commercial-conversion-flow.png)](./docs/diagrams/01-commercial-conversion-flow.png)  
-*Click figure to open full-size preview.*
+- Public catalogue browsing, search, filters, product comparisons, and product specifications.
+- Buyer accounts, company profiles, saved products, multi-product requests for quotation (RFQs), and custom sourcing.
+- Staff-managed supplier records, supplier quotations, buyer quotations, quotation revisions, and quotation PDFs.
+- Order management, buyer-visible milestones, documents, product development, inspections, and shipment records.
+- Content management, notifications, account administration, and audit-log access.
 
-> [!IMPORTANT]
-> **Non-Negotiable Platform Rules:**
-> 1. **Supplier Confidentiality:** Supplier identities, contacts, vendor quotes, source prices, and VPS margins are **strictly internal** and never exposed to buyers via APIs or PDFs.
-> 2. **Commercial Control Gate:** Buyer approval of a quotation **never** auto-creates a binding PO — orders are generated only after VPS verifies specs, supplier availability, buyer PO, and commercial terms.
-> 3. **Multi-User Buyer Orgs & Configurability:** Model `Companies ↔ Users` as **1-to-many** from Day 1 and keep unfinalized business terms configurable via admin settings (never hardcoded).
+## 4. Users and Access
 
----
+The application defines nine roles: `super_admin`, `admin`, `sales_manager`, `merchandiser`, `procurement_manager`, `qc_staff`, `logistics_staff`, `buyer`, and `supplier`.
 
-## System Architecture
+Access is enforced by backend authentication and role checks. Buyer records are scoped to the buyer's company. Supplier users can access their linked supplier profile and products, but supplier quotation and order self-service workflows are not implemented. Supplier identities, source prices, supplier quotations, internal remarks, and VPS margins are restricted to authorized internal users.
 
-[![Figure 2: System Architecture](./docs/diagrams/02-system-architecture.png)](./docs/diagrams/02-system-architecture.png)  
-*Click figure to open full-size preview.*
+## 5. Core Workflow
 
----
+**Discover or request → source → quote → buyer response → commercial checks → order → operations**
 
-## Core Commercial Workflow
+RFQs and custom sourcing requests enter internal review. Staff prepare quotations that buyers can review, accept or reject by line, or request to revise. Order conversion is gated by commercial checks and is performed transactionally; staff then maintain order, inspection, shipment, and document records.
 
-[![Figure 3: Core Commercial Workflow](./docs/diagrams/03-b2b-commercial-sequence.png)](./docs/diagrams/03-b2b-commercial-sequence.png)  
-*Click figure to open full-size preview.*
+## 6. Architecture and Technology
 
----
+- **Frontend:** React 19, TypeScript, and Vite single-page application.
+- **Backend:** Modular NestJS REST API written in TypeScript.
+- **Database:** PostgreSQL accessed by the backend through `pg` and SQL migrations; the browser does not connect directly to the database.
+- **API controls:** DTO validation, JWT authentication, role authorization, request throttling, and service-level company scoping.
 
-## Platform Modules & Roadmap
+Supabase may host the PostgreSQL database; the application uses PostgreSQL connections rather than the Supabase JavaScript client or browser Data API.
 
-| ID | Module | Priority | Key Capabilities |
-| :--- | :--- | :---: | :--- |
-| **MOD-01** | **Corporate Website & CMS** | `P0` | 14 pages (`WEB-01`–`WEB-14`), 11-section CMS homepage, blog, SEO suite, 10 legal pages, IP complaint portal |
-| **MOD-02** | **Product Catalogue** | `P0` | 8+ dynamic categories, multi-facet filters, comparison, shortlist, spec PDFs, CSV bulk import/export |
-| **MOD-03** | **Buyer Portal** | `P0` | Verified B2B registration (8 business types), saved products, RFQs, quotations, order tracking, documents |
-| **MOD-04** | **RFQ & Quotation Engine** | `P0` | Multi-item RFQs, Custom Sourcing requests, versioned quotes, 12-column PDF sheet, line-item negotiation |
-| **MOD-05** | **VPS CRM** | `P0` | 11-KPI dashboard, Buyer & Supplier CRM, supplier quote comparison, RBAC, 11 email triggers, audit logs |
-| **MOD-06** | **Order Management** | `P0 / P1` | **P0:** 15 order statuses, 8 buyer milestones, document vault · **P1:** Merchandising, QC & Logistics |
-| **Future** | **Scale & Automation** | `P2` | Supplier login portal, WhatsApp Business, ERP/Accounting/Carrier APIs, AI sourcing & multi-language |
+## 7. Data and Integrations
 
----
+The relational schema covers accounts and companies, roles and sessions, catalogue and suppliers, RFQs, quotations, orders, CMS, notifications, files, and operational records. SQL migrations are the schema source of truth.
 
-## Access Control (9 Roles)
+- **Cloudinary:** Product/CMS media and private file storage; required by the production configuration.
+- **Redis:** Optional shared cache, with a bounded in-process fallback.
+- **SMTP:** Optional transactional email; in-app notifications are also supported.
+- **PDF generation:** Quotation, product-specification, and audit-report outputs.
 
-| Role | Access Scope | Restricted From |
-| :--- | :--- | :--- |
-| **Super Admin / Admin** | Full platform, CMS, catalogue, CRM, RBAC & audit | — |
-| **Sales / Procurement** | Buyers, RFQs, quotations, suppliers & sourcing costs | System security settings (unless granted) |
-| **Merchandiser / QC / Logistics** | Product dev, QC inspections, packaging & shipments | Unauthorized commercial margins & user admin |
-| **Buyer** | Own company, RFQs, quotations, orders & docs | **All supplier data, source costs, margins & other buyers** |
-| **Supplier** | *No MVP access* (Phase 7 Supplier Portal) | Entire platform |
+Payment gateways, live carrier services, accounting/ERP connections, WhatsApp, and AI sourcing are not implemented integrations.
 
----
+## 8. Security and Confidentiality
 
-## Tech Stack & Benchmarks
+The backend authenticates requests and applies role-based access controls. Buyer data is company-scoped, supplier access is restricted to linked records, and buyer-facing product and transaction responses exclude supplier-confidential information. Refresh tokens are stored as hashes and rotated; administrator accounts can use TOTP-based two-factor authentication. Private procurement files require authorization to access.
 
-| Layer | Choice | Target / Control |
-| :--- | :--- | :--- |
-| **Frontend / Backend** | Next.js (React) · NestJS (Node.js) | Modular REST API · Public page **LCP ≤ 2.5s** · API **p95 ≤ 500ms** |
-| **Database / Storage** | PostgreSQL (23 entities) · AWS S3 / Cloudinary | Indexed queries, automated backups, encrypted & malware-scanned uploads |
-| **Security & Docs** | JWT + Admin 2FA · Server-side PDF · SMTP · GA4 | HTTPS, RBAC, CSRF/XSS/SQLi protection, rate limiting, cookie/privacy consent, data retention, audit log |
-| **MVP Exclusions** | Deferred to Phase 2 / Future (keep extensible) | No payment gateway, retail cart, supplier login/bidding, live freight/duty/carrier APIs, AI tools, or i18n |
+## 9. Deployment and Operational Status
 
----
+The repository includes Render and Vercel deployment configuration. These files are templates, not evidence of a live deployment, configured production services, or a completed release. Production acceptance still requires staging/UAT and verification of database permissions, service configuration, backups and recovery, monitoring, email delivery, and approved business content.
 
-## Delivery Roadmap
+## 10. Project Status and Roadmap
 
-[![Figure 4: Phased Delivery Roadmap](./docs/diagrams/10-delivery-roadmap.png)](./docs/diagrams/10-delivery-roadmap.png)  
-*Click figure to open full-size preview.*
+Core catalogue, buyer, RFQ, quotation, order, CMS, and staff-operation code exists in the repository. This indicates implementation in source, not production availability or business sign-off. Supplier access is partial; supplier quote/order self-service remains incomplete.
 
-## Project Documentation & Acceptance
+The earlier roadmap identifies broader supplier self-service, WhatsApp, AI-assisted sourcing, analytics, multilingual support, and external ERP/carrier integrations as future scope. Current limitations, acceptance goals, and implementation evidence are maintained in the project documentation.
 
-- **Documentation Index:** Start with the [documentation guide](./docs/README.md) for the documentation map and repository layout.
-- **Full Engineering & Delivery Plan:** See [project-plan.md](./docs/project-plan.md) for the complete 23-entity ERD, RFQ/Quotation/Order state diagrams, RBAC confidentiality diagram, CMS/SEO/Legal workflows, phased roadmap, 22 deliverables, MVP exclusions, and all 20 acceptance criteria (`AC-01`–`AC-20`).
-- **Definition of Done:** End-to-end buyer journey (`Catalogue → RFQ → PDF Quotation → Line-Item Approval → Controlled Order → Milestone Tracking`) verified across desktop/mobile with strict supplier confidentiality enforced.
+## 11. Documentation
+
+See [PROJECT_DOCUMENTATION.md](./PROJECT_DOCUMENTATION.md) for the detailed requirements, architecture diagrams, database and API design, security notes, testing, deployment operations, known limitations, and roadmap.
+
+- [Functional requirements](./PROJECT_DOCUMENTATION.md#section-2)
+- [System architecture](./PROJECT_DOCUMENTATION.md#section-3)
+- [Database and API design](./PROJECT_DOCUMENTATION.md#section-4)
+- [Security and integrations](./PROJECT_DOCUMENTATION.md#section-5)
+- [Project status and roadmap](./PROJECT_DOCUMENTATION.md#section-8)

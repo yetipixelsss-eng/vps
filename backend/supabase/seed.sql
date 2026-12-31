@@ -18,7 +18,7 @@ VALUES
   ('qc_staff', 'Quality Control Staff', 'Inspection information and quality reports', '["qc:*","order:read"]'::jsonb, true),
   ('logistics_staff', 'Logistics Staff', 'Packaging and shipment milestones', '["logistics:*","order:progress"]'::jsonb, true),
   ('buyer', 'Buyer', 'Own company profile, RFQs, quotations and orders', '["buyer_portal:*"]'::jsonb, false),
-  ('supplier', 'Supplier', 'No access in MVP; reserved for future supplier portal', '[]'::jsonb, false)
+  ('supplier', 'Supplier', 'Supplier profile and linked product portal access', '[]'::jsonb, false)
 ON CONFLICT (code) DO UPDATE SET
   name = EXCLUDED.name,
   description = EXCLUDED.description,

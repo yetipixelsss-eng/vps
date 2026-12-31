@@ -6,36 +6,55 @@ import {
   Logger,
   NotFoundException,
   Optional,
-} from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import * as fs from 'node:fs/promises';
-import * as path from 'node:path';
-import { v4 as uuidv4 } from 'uuid';
-import { INTERNAL_ROLES, RoleCode } from '../../common/constants/roles.enum';
-import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
-import { DatabaseService } from '../database/database.service';
-import { SupabaseService } from '../supabase/supabase.service';
+} from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import * as fs from "node:fs/promises";
+import * as path from "node:path";
+import { v4 as uuidv4 } from "uuid";
+import { INTERNAL_ROLES, RoleCode } from "../../common/constants/roles.enum";
+import { AuthenticatedUser } from "../../common/decorators/current-user.decorator";
+import {
+  CloudinaryResourceType,
+  CloudinaryService,
+} from "../cloudinary/cloudinary.service";
+import { DatabaseService } from "../database/database.service";
 
 const MIME_BY_EXTENSION: Record<string, string> = {
-  '.pdf': 'application/pdf',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.png': 'image/png',
-  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ".pdf": "application/pdf",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ".docx":
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".csv": "text/csv",
 };
 
 interface FolderPolicy {
-  visibility: 'public' | 'private';
+  visibility: "public" | "private";
   uploadRoles: readonly RoleCode[];
   readRoles: readonly RoleCode[];
+  allowedExtensions: readonly string[];
 }
 
 const ADMIN_AND_STAFF: readonly RoleCode[] = INTERNAL_ROLES;
+const IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp"] as const;
+const PRIVATE_DOCUMENT_EXTENSIONS = [
+  ".pdf",
+  ".jpg",
+  ".jpeg",
+  ".png",
+  ".webp",
+  ".xlsx",
+  ".docx",
+  ".csv",
+] as const;
 
 const FOLDER_POLICIES: Record<string, FolderPolicy> = {
   products: {
-    visibility: 'public',
+    visibility: "public",
+    allowedExtensions: IMAGE_EXTENSIONS,
     uploadRoles: [
       RoleCode.SUPER_ADMIN,
       RoleCode.ADMIN,
@@ -45,17 +64,20 @@ const FOLDER_POLICIES: Record<string, FolderPolicy> = {
     readRoles: [RoleCode.BUYER, ...ADMIN_AND_STAFF],
   },
   cms: {
-    visibility: 'public',
+    visibility: "public",
+    allowedExtensions: IMAGE_EXTENSIONS,
     uploadRoles: [RoleCode.SUPER_ADMIN, RoleCode.ADMIN],
     readRoles: [RoleCode.BUYER, ...ADMIN_AND_STAFF],
   },
   general: {
-    visibility: 'private',
+    visibility: "private",
+    allowedExtensions: PRIVATE_DOCUMENT_EXTENSIONS,
     uploadRoles: [RoleCode.BUYER, ...ADMIN_AND_STAFF],
     readRoles: [RoleCode.BUYER, ...ADMIN_AND_STAFF],
   },
   rfqs: {
-    visibility: 'private',
+    visibility: "private",
+    allowedExtensions: PRIVATE_DOCUMENT_EXTENSIONS,
     uploadRoles: [
       RoleCode.BUYER,
       RoleCode.SUPER_ADMIN,
@@ -73,8 +95,9 @@ const FOLDER_POLICIES: Record<string, FolderPolicy> = {
       RoleCode.MERCHANDISER,
     ],
   },
-  'custom-sourcing': {
-    visibility: 'private',
+  "custom-sourcing": {
+    visibility: "private",
+    allowedExtensions: PRIVATE_DOCUMENT_EXTENSIONS,
     uploadRoles: [
       RoleCode.BUYER,
       RoleCode.SUPER_ADMIN,
@@ -93,7 +116,8 @@ const FOLDER_POLICIES: Record<string, FolderPolicy> = {
     ],
   },
   quotations: {
-    visibility: 'private',
+    visibility: "private",
+    allowedExtensions: PRIVATE_DOCUMENT_EXTENSIONS,
     uploadRoles: [
       RoleCode.SUPER_ADMIN,
       RoleCode.ADMIN,
@@ -109,7 +133,8 @@ const FOLDER_POLICIES: Record<string, FolderPolicy> = {
     ],
   },
   orders: {
-    visibility: 'private',
+    visibility: "private",
+    allowedExtensions: PRIVATE_DOCUMENT_EXTENSIONS,
     uploadRoles: [
       RoleCode.SUPER_ADMIN,
       RoleCode.ADMIN,
@@ -129,7 +154,8 @@ const FOLDER_POLICIES: Record<string, FolderPolicy> = {
     ],
   },
   inspections: {
-    visibility: 'private',
+    visibility: "private",
+    allowedExtensions: PRIVATE_DOCUMENT_EXTENSIONS,
     uploadRoles: [
       RoleCode.SUPER_ADMIN,
       RoleCode.ADMIN,
@@ -144,7 +170,8 @@ const FOLDER_POLICIES: Record<string, FolderPolicy> = {
     ],
   },
   suppliers: {
-    visibility: 'private',
+    visibility: "private",
+    allowedExtensions: PRIVATE_DOCUMENT_EXTENSIONS,
     uploadRoles: [
       RoleCode.SUPER_ADMIN,
       RoleCode.ADMIN,
@@ -169,9 +196,8 @@ export function getMaxUploadBytes(): number {
 }
 
 export interface StoredFileResult {
-  driver: 'supabase' | 'local';
-  visibility: 'public' | 'private';
-  bucket?: string;
+  driver: "cloudinary" | "local";
+  visibility: "public" | "private";
   key: string;
   url: string;
   signedUrl?: string;
@@ -183,32 +209,35 @@ export interface StoredFileResult {
 /**
  * Unified file upload adapter: validates file types, magic bytes & sizes (BRD §8.2 & §22),
  * enforces folder RBAC, separates public assets from private procurement documents,
- * and falls back safely to local disk when Supabase keys are omitted.
+ * and stores files in Cloudinary with a local development fallback.
  */
 @Injectable()
 export class StorageService {
   private readonly logger = new Logger(StorageService.name);
   private readonly maxBytes: number;
   private readonly localDir: string;
-  private readonly ensuredBuckets = new Set<string>();
 
   constructor(
-    private readonly supabase: SupabaseService,
+    private readonly cloudinary: CloudinaryService,
     private readonly config: ConfigService,
     @Optional() @Inject(DatabaseService) private readonly db?: DatabaseService,
   ) {
-    const maxMb = Number(this.config.get('MAX_FILE_SIZE_MB', 15));
-    this.maxBytes = (Number.isFinite(maxMb) && maxMb > 0 ? maxMb : 15) * 1024 * 1024;
-    this.localDir = path.resolve(process.cwd(), this.config.get('LOCAL_UPLOAD_DIR', './uploads'));
+    const maxMb = Number(this.config.get("MAX_FILE_SIZE_MB", 15));
+    this.maxBytes =
+      (Number.isFinite(maxMb) && maxMb > 0 ? maxMb : 15) * 1024 * 1024;
+    this.localDir = path.resolve(
+      process.cwd(),
+      this.config.get("LOCAL_UPLOAD_DIR", "./uploads"),
+    );
   }
 
   private matchesMagicSignature(ext: string, buffer?: Buffer): boolean {
     if (!buffer || buffer.length < 4) return false;
 
     switch (ext) {
-      case '.pdf':
-        return buffer.subarray(0, 5).toString('ascii') === '%PDF-';
-      case '.png':
+      case ".pdf":
+        return buffer.subarray(0, 5).toString("ascii") === "%PDF-";
+      case ".png":
         return (
           buffer.length >= 8 &&
           buffer[0] === 0x89 &&
@@ -220,11 +249,17 @@ export class StorageService {
           buffer[6] === 0x1a &&
           buffer[7] === 0x0a
         );
-      case '.jpg':
-      case '.jpeg':
+      case ".webp":
+        return (
+          buffer.length >= 12 &&
+          buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+          buffer.subarray(8, 12).toString("ascii") === "WEBP"
+        );
+      case ".jpg":
+      case ".jpeg":
         return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
-      case '.xlsx':
-      case '.docx':
+      case ".xlsx":
+      case ".docx":
         return (
           buffer[0] === 0x50 &&
           buffer[1] === 0x4b &&
@@ -236,9 +271,9 @@ export class StorageService {
     }
   }
 
-  validateFile(file: Express.Multer.File): void {
+  validateFile(file: Express.Multer.File, folder = "general"): void {
     if (!file) {
-      throw new BadRequestException('File is required');
+      throw new BadRequestException("File is required");
     }
     if (file.size > this.maxBytes) {
       throw new BadRequestException(
@@ -246,23 +281,32 @@ export class StorageService {
       );
     }
 
-    const ext = path.extname(file.originalname || '').toLowerCase();
+    const ext = path.extname(file.originalname || "").toLowerCase();
     const expectedMime = MIME_BY_EXTENSION[ext];
+    const { normalizedFolder, policy } = this.getFolderPolicy(folder);
+    if (!policy.allowedExtensions.includes(ext)) {
+      throw new BadRequestException(
+        `File format is not allowed in folder "${normalizedFolder}"`,
+      );
+    }
     if (!expectedMime || file.mimetype !== expectedMime) {
       throw new BadRequestException(
-        'Unsupported or mismatched file format. Allowed formats: PDF, JPG, PNG, XLSX, DOCX',
+        "Unsupported or mismatched file format. Allowed formats: PDF, JPG, PNG, WebP, XLSX, DOCX",
       );
     }
 
     if (!this.matchesMagicSignature(ext, file.buffer)) {
       throw new BadRequestException(
-        'File content signature does not match the declared file format',
+        "File content signature does not match the declared file format",
       );
     }
   }
 
-  private getFolderPolicy(folder: string): { normalizedFolder: string; policy: FolderPolicy } {
-    const normalizedFolder = (folder || 'general').trim().toLowerCase();
+  private getFolderPolicy(folder: string): {
+    normalizedFolder: string;
+    policy: FolderPolicy;
+  } {
+    const normalizedFolder = (folder || "general").trim().toLowerCase();
     const policy = FOLDER_POLICIES[normalizedFolder];
     if (!policy) {
       throw new BadRequestException(`Unsupported upload folder "${folder}"`);
@@ -271,150 +315,184 @@ export class StorageService {
   }
 
   private assertCleanKey(rawKey: string): string {
-    const normalized = (rawKey || '').trim().replace(/^\/+/, '');
+    const normalized = (rawKey || "").trim().replace(/^\/+/, "");
     if (
       !normalized ||
-      normalized.includes('..') ||
-      normalized.includes('\\') ||
-      normalized.includes('\0')
+      normalized.includes("..") ||
+      normalized.includes("\\") ||
+      normalized.includes("\0")
     ) {
-      throw new BadRequestException('Invalid storage object key');
+      throw new BadRequestException("Invalid storage object key");
     }
     return normalized;
   }
 
-  private async ensureSupabaseBucket(bucket: string, isPublic: boolean): Promise<void> {
-    if (this.ensuredBuckets.has(bucket)) return;
-    const client = this.supabase.getClient();
-    const { data: buckets } = await client.storage.listBuckets();
-    const existing = (buckets ?? []).find((b) => b.name === bucket);
-    if (!existing) {
-      await client.storage.createBucket(bucket, { public: isPublic });
-      this.logger.log(`Created Supabase Storage bucket "${bucket}" (public=${isPublic})`);
-    }
-    this.ensuredBuckets.add(bucket);
-  }
-
-  private resolveLocalSafePath(visibility: 'public' | 'private', objectKey: string): string {
+  private resolveLocalSafePath(
+    visibility: "public" | "private",
+    objectKey: string,
+  ): string {
     const baseDir = path.resolve(this.localDir, visibility);
     const resolved = path.resolve(baseDir, objectKey);
     if (resolved !== baseDir && !resolved.startsWith(`${baseDir}${path.sep}`)) {
-      throw new BadRequestException('Invalid file path');
+      throw new BadRequestException("Invalid file path");
     }
     return resolved;
   }
 
+  private getCloudinaryResourceType(ext: string): CloudinaryResourceType {
+    return [".jpg", ".jpeg", ".png", ".webp"].includes(ext) ? "image" : "raw";
+  }
+
+  private getCloudinaryPublicId(
+    objectKey: string,
+    resourceType: CloudinaryResourceType,
+  ): string {
+    if (resourceType === "raw") return objectKey;
+    return objectKey.slice(0, -path.extname(objectKey).length);
+  }
+
+  private getApiFileUrl(
+    objectKey: string,
+    visibility: "public" | "private",
+  ): string {
+    const apiPrefix = this.config.get<string>("API_PREFIX", "api/v1");
+    return visibility === "public"
+      ? `/${apiPrefix}/storage/public/${objectKey}`
+      : `/${apiPrefix}/storage/download?key=${encodeURIComponent(objectKey)}`;
+  }
+
+  private async storeBuffer(
+    buffer: Buffer,
+    originalName: string,
+    mimeType: string,
+    prefix: string,
+    visibility: "public" | "private",
+  ): Promise<StoredFileResult> {
+    const ext = path.extname(originalName).toLowerCase();
+    const expectedMime = MIME_BY_EXTENSION[ext];
+    if (!expectedMime || expectedMime !== mimeType || buffer.length === 0) {
+      throw new BadRequestException(
+        "Generated file has an unsupported format or empty content",
+      );
+    }
+
+    const objectKey = `${prefix}/${uuidv4()}${ext}`;
+    const resourceType = this.getCloudinaryResourceType(ext);
+    const publicId = this.getCloudinaryPublicId(objectKey, resourceType);
+    const baseResult = {
+      visibility,
+      key: objectKey,
+      originalName,
+      mimeType,
+      sizeBytes: buffer.length,
+    };
+
+    if (this.cloudinary.isConfigured()) {
+      const upload = await this.cloudinary.uploadBuffer(
+        buffer,
+        publicId,
+        resourceType,
+        visibility,
+      );
+      return {
+        ...baseResult,
+        driver: "cloudinary",
+        url:
+          visibility === "public"
+            ? upload.secure_url
+            : this.getApiFileUrl(objectKey, visibility),
+        ...(visibility === "private"
+          ? {
+              signedUrl: this.cloudinary.privateDownloadUrl(
+                publicId,
+                ext.slice(1),
+                resourceType,
+                SIGNED_URL_TTL_SECONDS,
+              ),
+            }
+          : {}),
+      };
+    }
+
+    const targetPath = this.resolveLocalSafePath(visibility, objectKey);
+    await fs.mkdir(path.dirname(targetPath), { recursive: true });
+    await fs.writeFile(targetPath, buffer);
+    return {
+      ...baseResult,
+      driver: "local",
+      url: this.getApiFileUrl(objectKey, visibility),
+    };
+  }
+
   async uploadFile(
     file: Express.Multer.File,
-    folder = 'general',
+    folder = "general",
     actor?: AuthenticatedUser,
   ): Promise<StoredFileResult> {
-    this.validateFile(file);
-
     const { normalizedFolder, policy } = this.getFolderPolicy(folder);
     if (actor && !policy.uploadRoles.includes(actor.role)) {
       throw new ForbiddenException(
         `Role "${actor.role}" is not permitted to upload to folder "${normalizedFolder}"`,
       );
     }
+    this.validateFile(file, normalizedFolder);
 
     const ext = path.extname(file.originalname).toLowerCase();
     const scopedPrefix =
-      policy.visibility === 'private' &&
+      policy.visibility === "private" &&
       actor?.role === RoleCode.BUYER &&
       actor.companyId
         ? `${normalizedFolder}/${actor.companyId}`
         : normalizedFolder;
-    const objectKey = `${scopedPrefix}/${uuidv4()}${ext}`;
+    return this.storeBuffer(
+      file.buffer,
+      file.originalname,
+      file.mimetype,
+      scopedPrefix,
+      policy.visibility,
+    );
+  }
 
-    if (this.supabase.isConfigured()) {
-      const isPublic = policy.visibility === 'public';
-      const bucket = isPublic
-        ? this.supabase.getPublicBucket()
-        : this.supabase.getPrivateBucket();
-      await this.ensureSupabaseBucket(bucket, isPublic);
-      const client = this.supabase.getClient();
-
-      const { error } = await client.storage.from(bucket).upload(objectKey, file.buffer, {
-        contentType: file.mimetype,
-        upsert: false,
-      });
-
-      if (error) {
-        throw new BadRequestException(`Supabase upload failed: ${error.message}`);
-      }
-
-      if (isPublic) {
-        const { data } = client.storage.from(bucket).getPublicUrl(objectKey);
-        return {
-          driver: 'supabase',
-          visibility: 'public',
-          bucket,
-          key: objectKey,
-          url: data.publicUrl,
-          originalName: file.originalname,
-          mimeType: file.mimetype,
-          sizeBytes: file.size,
-        };
-      }
-
-      const { data: signedData, error: signedError } = await client.storage
-        .from(bucket)
-        .createSignedUrl(objectKey, SIGNED_URL_TTL_SECONDS);
-      if (signedError) {
-        throw new BadRequestException(`Failed to generate signed URL: ${signedError.message}`);
-      }
-
-      const apiPrefix = this.config.get<string>('API_PREFIX', 'api/v1');
-      return {
-        driver: 'supabase',
-        visibility: 'private',
-        bucket,
-        key: objectKey,
-        url: `/${apiPrefix}/storage/download?key=${encodeURIComponent(objectKey)}`,
-        signedUrl: signedData.signedUrl,
-        originalName: file.originalname,
-        mimeType: file.mimetype,
-        sizeBytes: file.size,
-      };
+  async storeGeneratedFile(
+    buffer: Buffer,
+    filename: string,
+    mimeType: string,
+    folder: string,
+  ): Promise<StoredFileResult> {
+    const { normalizedFolder, policy } = this.getFolderPolicy(folder);
+    const ext = path.extname(filename).toLowerCase();
+    if (!policy.allowedExtensions.includes(ext)) {
+      throw new BadRequestException(
+        `File format is not allowed in folder "${normalizedFolder}"`,
+      );
     }
-
-    // Fallback to local filesystem when Supabase keys are not present
-    const targetPath = this.resolveLocalSafePath(policy.visibility, objectKey);
-    await fs.mkdir(path.dirname(targetPath), { recursive: true });
-    await fs.writeFile(targetPath, file.buffer);
-
-    const apiPrefix = this.config.get<string>('API_PREFIX', 'api/v1');
-    const url =
-      policy.visibility === 'public'
-        ? `/${apiPrefix}/storage/public/${objectKey}`
-        : `/${apiPrefix}/storage/download?key=${encodeURIComponent(objectKey)}`;
-
-    return {
-      driver: 'local',
-      visibility: policy.visibility,
-      key: objectKey,
-      url,
-      originalName: file.originalname,
-      mimeType: file.mimetype,
-      sizeBytes: file.size,
-    };
+    return this.storeBuffer(
+      buffer,
+      filename,
+      mimeType,
+      `${normalizedFolder}/generated`,
+      policy.visibility,
+    );
   }
 
   private async assertReadAuthorized(
     objectKey: string,
     actor: AuthenticatedUser,
   ): Promise<{ normalizedFolder: string; policy: FolderPolicy }> {
-    const segments = objectKey.split('/');
-    const { normalizedFolder, policy } = this.getFolderPolicy(segments[0] || '');
+    const segments = objectKey.split("/");
+    const { normalizedFolder, policy } = this.getFolderPolicy(
+      segments[0] || "",
+    );
 
     if (!policy.readRoles.includes(actor.role)) {
-      throw new ForbiddenException('You do not have permission to access this file');
+      throw new ForbiddenException(
+        "You do not have permission to access this file",
+      );
     }
 
-    if (policy.visibility === 'private' && actor.role === RoleCode.BUYER) {
+    if (policy.visibility === "private" && actor.role === RoleCode.BUYER) {
       if (!actor.companyId) {
-        throw new ForbiddenException('Buyer company required');
+        throw new ForbiddenException("Buyer company required");
       }
 
       const isOwnCompanyUpload =
@@ -425,7 +503,10 @@ export class StorageService {
       }
 
       // Allow buyer access to order/quotation files explicitly marked buyer-visible
-      if (this.db && (normalizedFolder === 'orders' || normalizedFolder === 'quotations')) {
+      if (
+        this.db &&
+        (normalizedFolder === "orders" || normalizedFolder === "quotations")
+      ) {
         const docRes = await this.db.query(
           `SELECT d.id
            FROM documents d
@@ -441,7 +522,9 @@ export class StorageService {
         }
       }
 
-      throw new ForbiddenException('You do not have permission to access this private file');
+      throw new ForbiddenException(
+        "You do not have permission to access this private file",
+      );
     }
 
     return { normalizedFolder, policy };
@@ -450,45 +533,44 @@ export class StorageService {
   async getSignedUrl(
     rawKey: string,
     actor: AuthenticatedUser,
-  ): Promise<{ signedUrl: string; expiresInSeconds: number; visibility: 'public' | 'private' }> {
+  ): Promise<{
+    signedUrl: string;
+    expiresInSeconds: number;
+    visibility: "public" | "private";
+  }> {
     const objectKey = this.assertCleanKey(rawKey);
     const { policy } = await this.assertReadAuthorized(objectKey, actor);
+    const ext = path.extname(objectKey).toLowerCase();
+    const resourceType = this.getCloudinaryResourceType(ext);
+    const publicId = this.getCloudinaryPublicId(objectKey, resourceType);
 
-    if (this.supabase.isConfigured()) {
-      const bucket =
-        policy.visibility === 'public'
-          ? this.supabase.getPublicBucket()
-          : this.supabase.getPrivateBucket();
-      const client = this.supabase.getClient();
-
-      if (policy.visibility === 'public') {
-        const { data } = client.storage.from(bucket).getPublicUrl(objectKey);
+    if (this.cloudinary.isConfigured()) {
+      if (policy.visibility === "public") {
         return {
-          signedUrl: data.publicUrl,
+          signedUrl: this.cloudinary.publicUrl(
+            publicId,
+            resourceType,
+            ext.slice(1),
+          ),
           expiresInSeconds: SIGNED_URL_TTL_SECONDS,
-          visibility: 'public',
+          visibility: "public",
         };
       }
 
-      const { data, error } = await client.storage
-        .from(bucket)
-        .createSignedUrl(objectKey, SIGNED_URL_TTL_SECONDS);
-      if (error) {
-        throw new NotFoundException(`Unable to create signed URL: ${error.message}`);
-      }
       return {
-        signedUrl: data.signedUrl,
+        signedUrl: this.cloudinary.privateDownloadUrl(
+          publicId,
+          ext.slice(1),
+          resourceType,
+          SIGNED_URL_TTL_SECONDS,
+        ),
         expiresInSeconds: SIGNED_URL_TTL_SECONDS,
-        visibility: 'private',
+        visibility: "private",
       };
     }
 
-    const apiPrefix = this.config.get<string>('API_PREFIX', 'api/v1');
     return {
-      signedUrl:
-        policy.visibility === 'public'
-          ? `/${apiPrefix}/storage/public/${objectKey}`
-          : `/${apiPrefix}/storage/download?key=${encodeURIComponent(objectKey)}`,
+      signedUrl: this.getApiFileUrl(objectKey, policy.visibility),
       expiresInSeconds: SIGNED_URL_TTL_SECONDS,
       visibility: policy.visibility,
     };
@@ -498,34 +580,42 @@ export class StorageService {
     rawKey: string,
     actor?: AuthenticatedUser,
     requirePublic = false,
-  ): Promise<{ buffer: Buffer; contentType: string; filename: string; redirectUrl?: string }> {
+  ): Promise<{
+    buffer: Buffer;
+    contentType: string;
+    filename: string;
+    redirectUrl?: string;
+  }> {
     const objectKey = this.assertCleanKey(rawKey);
     const { policy } = requirePublic
       ? (() => {
-          const folderRes = this.getFolderPolicy(objectKey.split('/')[0] || '');
-          if (folderRes.policy.visibility !== 'public') {
-            throw new ForbiddenException('Private files require authenticated download');
+          const folderRes = this.getFolderPolicy(objectKey.split("/")[0] || "");
+          if (folderRes.policy.visibility !== "public") {
+            throw new ForbiddenException(
+              "Private files require authenticated download",
+            );
           }
           return folderRes;
         })()
       : await this.assertReadAuthorized(objectKey, actor!);
 
     const ext = path.extname(objectKey).toLowerCase();
-    const contentType = MIME_BY_EXTENSION[ext] || 'application/octet-stream';
+    const contentType = MIME_BY_EXTENSION[ext] || "application/octet-stream";
     const filename = path.basename(objectKey);
 
-    if (this.supabase.isConfigured()) {
-      const signed = await this.getSignedUrl(
-        objectKey,
-        actor ?? {
-          id: 'public',
-          email: 'public',
-          fullName: 'Public',
-          role: RoleCode.BUYER,
-          companyId: null,
-        },
-      );
-      return { buffer: Buffer.alloc(0), contentType, filename, redirectUrl: signed.signedUrl };
+    if (this.cloudinary.isConfigured()) {
+      const resourceType = this.getCloudinaryResourceType(ext);
+      const publicId = this.getCloudinaryPublicId(objectKey, resourceType);
+      const redirectUrl =
+        policy.visibility === "public"
+          ? this.cloudinary.publicUrl(publicId, resourceType, ext.slice(1))
+          : this.cloudinary.privateDownloadUrl(
+              publicId,
+              ext.slice(1),
+              resourceType,
+              SIGNED_URL_TTL_SECONDS,
+            );
+      return { buffer: Buffer.alloc(0), contentType, filename, redirectUrl };
     }
 
     const targetPath = this.resolveLocalSafePath(policy.visibility, objectKey);
@@ -533,7 +623,7 @@ export class StorageService {
       const buffer = await fs.readFile(targetPath);
       return { buffer, contentType, filename };
     } catch {
-      throw new NotFoundException('File not found');
+      throw new NotFoundException("File not found");
     }
   }
 }

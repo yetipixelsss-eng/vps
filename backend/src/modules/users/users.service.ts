@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcryptjs';
+import PDFDocument = require('pdfkit');
 import { RoleCode } from '../../common/constants/roles.enum';
 import { isValidPassword } from '../../common/validation/password-policy';
 import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
@@ -132,6 +133,20 @@ export class UsersService {
         'Password must be at least 8 characters and contain at least one letter and one number',
       );
     }
+    if (dto.role === RoleCode.SUPPLIER) {
+      if (!dto.supplierId || dto.companyId) {
+        throw new BadRequestException('A supplier account must be linked to one supplier record.');
+      }
+      const supplier = await this.db.query(
+        `SELECT id FROM suppliers WHERE id = $1 AND status = 'Active' LIMIT 1`,
+        [dto.supplierId],
+      );
+      if (!supplier.rowCount) {
+        throw new BadRequestException('The selected supplier does not exist or is inactive.');
+      }
+    } else if (dto.supplierId) {
+      throw new BadRequestException('Supplier ID can only be assigned to a supplier account.');
+    }
 
     const email = dto.email.trim().toLowerCase();
     const exists = await this.db.query('SELECT id FROM users WHERE email = $1', [email]);
@@ -160,14 +175,15 @@ export class UsersService {
 
     const created = await this.db.query(
       `INSERT INTO users (
-        role_id, company_id, full_name, email, phone, password_hash,
+        role_id, company_id, supplier_id, full_name, email, phone, password_hash,
         email_verified, is_active, is_approved, terms_accepted_at, privacy_accepted_at
       )
-      VALUES ($1, $2, $3, $4, $5, $6, true, true, true, NOW(), NOW())
-      RETURNING id, full_name, email, phone, company_id, is_active, is_approved, created_at`,
+      VALUES ($1, $2, $3, $4, $5, $6, $7, true, true, true, NOW(), NOW())
+      RETURNING id, full_name, email, phone, company_id, supplier_id, is_active, is_approved, created_at`,
       [
         roleRes.rows[0].id,
         companyId,
+        dto.role === RoleCode.SUPPLIER ? dto.supplierId : null,
         dto.fullName.trim(),
         email,
         dto.phone ?? null,
@@ -194,6 +210,10 @@ export class UsersService {
     actor: AuthenticatedUser,
     ipAddress?: string,
   ) {
+    if (dto.role === RoleCode.SUPPLIER) {
+      throw new BadRequestException('Create supplier accounts with a linked supplier record.');
+    }
+
     if (
       dto.role === RoleCode.SUPER_ADMIN &&
       actor.role !== RoleCode.SUPER_ADMIN
@@ -210,12 +230,32 @@ export class UsersService {
     }
 
     const updated = await this.db.query(
-      `UPDATE users SET role_id = $1, updated_at = NOW()
-       WHERE id = $2
+      `UPDATE users AS target SET role_id = $1, supplier_id = NULL, updated_at = NOW()
+       WHERE target.id = $2
+         AND ($3::boolean OR NOT EXISTS (
+           SELECT 1 FROM roles current_role
+           WHERE current_role.id = target.role_id
+             AND current_role.code = 'super_admin'
+         ))
        RETURNING id, email, full_name`,
-      [roleRes.rows[0].id, targetUserId],
+      [roleRes.rows[0].id, targetUserId, actor.role === RoleCode.SUPER_ADMIN],
     );
     if (updated.rowCount === 0) {
+      const target = await this.db.query<{ role_code: RoleCode }>(
+        `SELECT r.code AS role_code
+         FROM users u
+         JOIN roles r ON r.id = u.role_id
+         WHERE u.id = $1
+         LIMIT 1`,
+        [targetUserId],
+      );
+      if (
+        target.rowCount &&
+        target.rows[0].role_code === RoleCode.SUPER_ADMIN &&
+        actor.role !== RoleCode.SUPER_ADMIN
+      ) {
+        throw new ForbiddenException('Only Super Administrator can change a Super Admin account');
+      }
       throw new NotFoundException('User not found');
     }
 
@@ -265,15 +305,40 @@ export class UsersService {
     }
 
     const updated = await this.db.query<UserStatusRecord>(
-      `UPDATE users
+      `UPDATE users AS target
        SET is_active = COALESCE($1, is_active),
            is_approved = COALESCE($2, is_approved),
            updated_at = NOW()
-       WHERE id = $3
+       WHERE target.id = $3
+         AND ($4::boolean OR NOT EXISTS (
+           SELECT 1 FROM roles current_role
+           WHERE current_role.id = target.role_id
+             AND current_role.code = 'super_admin'
+         ))
        RETURNING id, email, full_name, is_active, is_approved`,
-      [dto.isActive ?? null, dto.isApproved ?? null, targetUserId],
+      [
+        dto.isActive ?? null,
+        dto.isApproved ?? null,
+        targetUserId,
+        actor.role === RoleCode.SUPER_ADMIN,
+      ],
     );
     if (updated.rowCount === 0) {
+      const target = await this.db.query<{ role_code: RoleCode }>(
+        `SELECT r.code AS role_code
+         FROM users u
+         JOIN roles r ON r.id = u.role_id
+         WHERE u.id = $1
+         LIMIT 1`,
+        [targetUserId],
+      );
+      if (
+        target.rowCount &&
+        target.rows[0].role_code === RoleCode.SUPER_ADMIN &&
+        actor.role !== RoleCode.SUPER_ADMIN
+      ) {
+        throw new ForbiddenException('Only Super Administrator can change a Super Admin account');
+      }
       throw new NotFoundException('User not found');
     }
 
@@ -340,5 +405,60 @@ export class UsersService {
       page,
       limit,
     };
+  }
+
+  async generateAuditReportPdf(): Promise<{ filename: string; buffer: Buffer }> {
+    const res = await this.db.query<AuditLogRecord>(
+      `SELECT a.id, a.action, a.entity_type, a.entity_id, a.actor_role,
+              a.metadata, a.ip_address, a.created_at,
+              u.email AS actor_email, u.full_name AS actor_name
+       FROM activity_logs a
+       LEFT JOIN users u ON u.id = a.actor_user_id
+       ORDER BY a.created_at DESC`,
+    );
+    const generatedAt = new Date();
+    const filename = `vps-audit-report-${generatedAt.toISOString().replace(/[:.]/g, '-')}.pdf`;
+    const buffer = await new Promise<Buffer>((resolve, reject) => {
+      const doc = new PDFDocument({ margin: 40, size: 'A4' });
+      const chunks: Buffer[] = [];
+      doc.on('data', (chunk: Buffer) => chunks.push(chunk));
+      doc.on('end', () => resolve(Buffer.concat(chunks)));
+      doc.on('error', reject);
+
+      doc.fontSize(18).text('VPS Audit Report');
+      doc.fontSize(9).text(`Generated: ${generatedAt.toISOString()}`);
+      doc.text(`Records: ${res.rows.length}`);
+      doc.moveDown();
+
+      if (res.rows.length === 0) {
+        doc.fontSize(10).text('No audit records found.');
+      }
+
+      for (const record of res.rows) {
+        const metadata =
+          typeof record.metadata === 'string'
+            ? record.metadata
+            : JSON.stringify(record.metadata ?? {});
+        const actor = record.actor_name || record.actor_email || 'System';
+        const details = [
+          `Date: ${new Date(record.created_at).toISOString()}`,
+          `Action: ${record.action}`,
+          `Actor: ${actor} (${record.actor_role || 'unknown role'})`,
+          `Entity: ${record.entity_type || '-'} ${record.entity_id || ''}`.trim(),
+          `IP: ${record.ip_address || '-'}`,
+          `Metadata: ${metadata}`,
+        ];
+
+        if (doc.y > doc.page.height - 100) {
+          doc.addPage();
+        }
+        doc.fontSize(8).text(details.join('\n'), { width: doc.page.width - 80 });
+        doc.moveDown(0.7);
+      }
+
+      doc.end();
+    });
+
+    return { filename, buffer };
   }
 }

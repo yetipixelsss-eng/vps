@@ -8,11 +8,12 @@ export interface AppEnv {
   databaseSsl: boolean;
   databaseCaCert: string;
   databaseSchema: string;
-  supabaseUrl: string;
-  supabaseServiceRoleKey: string;
-  supabaseStorageBucket: string;
-  supabasePublicBucket: string;
-  supabasePrivateBucket: string;
+  redisUrl: string;
+  categoryCacheTtlSeconds: number;
+  workspaceCacheTtlSeconds: number;
+  cloudinaryCloudName: string;
+  cloudinaryApiKey: string;
+  cloudinaryApiSecret: string;
   jwtAccessSecret: string;
   jwtAccessExpiresIn: string;
   jwtRefreshExpiresIn: string;
@@ -58,6 +59,48 @@ export const validateAppEnv = (
     throw new Error('TRUST_PROXY_HOPS must be a non-negative integer.');
   }
 
+  const redisUrl = String(config.REDIS_URL ?? '').trim();
+  let redisProtocol = '';
+  if (redisUrl) {
+    try {
+      const parsedRedisUrl = new URL(redisUrl);
+      if (
+        !parsedRedisUrl.hostname ||
+        !['redis:', 'rediss:'].includes(parsedRedisUrl.protocol)
+      ) {
+        throw new Error();
+      }
+      redisProtocol = parsedRedisUrl.protocol;
+    } catch {
+      throw new Error('REDIS_URL must be a valid redis:// or rediss:// URL when configured.');
+    }
+  }
+  if (
+    String(config.NODE_ENV ?? 'development') === 'production' &&
+    redisUrl &&
+    redisProtocol !== 'rediss:'
+  ) {
+    throw new Error('REDIS_URL must use rediss:// in production.');
+  }
+
+  const categoryCacheTtlSeconds = Number(config.CATEGORY_CACHE_TTL_SECONDS ?? 60);
+  if (
+    !Number.isSafeInteger(categoryCacheTtlSeconds) ||
+    categoryCacheTtlSeconds < 1 ||
+    categoryCacheTtlSeconds > 86_400
+  ) {
+    throw new Error('CATEGORY_CACHE_TTL_SECONDS must be an integer between 1 and 86400.');
+  }
+
+  const workspaceCacheTtlSeconds = Number(config.WORKSPACE_CACHE_TTL_SECONDS ?? 60);
+  if (
+    !Number.isSafeInteger(workspaceCacheTtlSeconds) ||
+    workspaceCacheTtlSeconds < 1 ||
+    workspaceCacheTtlSeconds > 300
+  ) {
+    throw new Error('WORKSPACE_CACHE_TTL_SECONDS must be an integer between 1 and 300.');
+  }
+
   const accessSecret = String(config.JWT_ACCESS_SECRET ?? '').trim();
   if (accessSecret.length < 32 || PLACEHOLDER_SECRET_RE.test(accessSecret)) {
     throw new Error(
@@ -65,20 +108,28 @@ export const validateAppEnv = (
     );
   }
 
-  const supabaseUrl = String(config.SUPABASE_URL ?? '').trim();
-  const serviceRoleKey = String(config.SUPABASE_SERVICE_ROLE_KEY ?? '').trim();
-  if (Boolean(supabaseUrl) !== Boolean(serviceRoleKey)) {
+  const cloudinaryValues = [
+    String(config.CLOUDINARY_CLOUD_NAME ?? '').trim(),
+    String(config.CLOUDINARY_API_KEY ?? '').trim(),
+    String(config.CLOUDINARY_API_SECRET ?? '').trim(),
+  ];
+  const configuredCloudinaryValues = cloudinaryValues.filter(Boolean).length;
+  if (configuredCloudinaryValues > 0 && configuredCloudinaryValues < cloudinaryValues.length) {
     throw new Error(
-      'Configure both SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to enable Supabase, or leave both empty.',
+      'Configure CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET together, or leave all three empty.',
+    );
+  }
+  if (String(config.NODE_ENV ?? 'development') === 'production' && !configuredCloudinaryValues) {
+    throw new Error(
+      'Cloudinary credentials are required when NODE_ENV is production.',
     );
   }
   if (
-    supabaseUrl.includes('[YOUR-') ||
-    (serviceRoleKey && (serviceRoleKey.length < 20 || PLACEHOLDER_SECRET_RE.test(serviceRoleKey)))
+    cloudinaryValues.some(
+      (value) => value.includes('[YOUR-') || (value && PLACEHOLDER_SECRET_RE.test(value)),
+    )
   ) {
-    throw new Error(
-      'SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must contain real Supabase project credentials, not placeholders.',
-    );
+    throw new Error('Cloudinary credentials must be real values, not placeholders.');
   }
 
   const refreshExpiresIn = String(config.JWT_REFRESH_EXPIRES_IN ?? '7d');
@@ -104,14 +155,12 @@ export const loadAppEnv = (): AppEnv => ({
   databaseSsl: process.env.DATABASE_SSL !== 'false',
   databaseCaCert: process.env.DATABASE_CA_CERT ?? '',
   databaseSchema: process.env.DATABASE_SCHEMA || 'public',
-  supabaseUrl: process.env.SUPABASE_URL ?? '',
-  supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
-  supabaseStorageBucket: process.env.SUPABASE_STORAGE_BUCKET ?? 'vps-public-assets',
-  supabasePublicBucket:
-    process.env.SUPABASE_PUBLIC_BUCKET ??
-    process.env.SUPABASE_STORAGE_BUCKET ??
-    'vps-public-assets',
-  supabasePrivateBucket: process.env.SUPABASE_PRIVATE_BUCKET ?? 'vps-private-docs',
+  redisUrl: process.env.REDIS_URL?.trim() ?? '',
+  categoryCacheTtlSeconds: Number(process.env.CATEGORY_CACHE_TTL_SECONDS ?? 60),
+  workspaceCacheTtlSeconds: Number(process.env.WORKSPACE_CACHE_TTL_SECONDS ?? 60),
+  cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME ?? '',
+  cloudinaryApiKey: process.env.CLOUDINARY_API_KEY ?? '',
+  cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET ?? '',
   jwtAccessSecret: process.env.JWT_ACCESS_SECRET ?? '',
   jwtAccessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN ?? '15m',
   jwtRefreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN ?? '7d',

@@ -51,6 +51,7 @@ export class DatabaseService implements OnModuleInit, OnModuleDestroy {
         ? { rejectUnauthorized: true, ...(caCert ? { ca: caCert } : {}) }
         : false,
       max: 20,
+      min: 1,
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 8_000,
     });

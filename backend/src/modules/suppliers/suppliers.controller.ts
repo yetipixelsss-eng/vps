@@ -52,6 +52,23 @@ export class SuppliersController {
     return this.suppliersService.list(search, status, pagination.page, pagination.limit);
   }
 
+  @Get('me/profile')
+  @Roles(RoleCode.SUPPLIER)
+  @ApiOperation({ summary: 'Get the authenticated supplier account profile' })
+  getOwnProfile(@CurrentUser() user: AuthenticatedUser): Promise<SupplierRecord> {
+    return this.suppliersService.getPortalProfile(user.id);
+  }
+
+  @Get('me/products')
+  @Roles(RoleCode.SUPPLIER)
+  @ApiOperation({ summary: 'List products linked to the authenticated supplier' })
+  listOwnProducts(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() pagination: PaginationQueryDto,
+  ): Promise<SupplierPage> {
+    return this.suppliersService.listPortalProducts(user.id, pagination.page, pagination.limit);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get internal supplier profile & IP declaration' })
   findOne(@Param('id', ParseUUIDPipe) id: string): Promise<SupplierRecord> {

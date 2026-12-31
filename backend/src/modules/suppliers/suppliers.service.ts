@@ -1,12 +1,12 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { AuthenticatedUser } from '../../common/decorators/current-user.decorator';
-import { AuditService } from '../../core/audit/audit.service';
-import { DatabaseService } from '../../core/database/database.service';
+import { Injectable, NotFoundException } from "@nestjs/common";
+import { AuthenticatedUser } from "../../common/decorators/current-user.decorator";
+import { AuditService } from "../../core/audit/audit.service";
+import { DatabaseService } from "../../core/database/database.service";
 import {
   CreateSupplierDto,
   CreateSupplierQuotationDto,
   UpdateSupplierDto,
-} from './dto/suppliers.dto';
+} from "./dto/suppliers.dto";
 
 export type SupplierRecord = Record<string, unknown>;
 
@@ -45,7 +45,8 @@ export class SuppliersService {
       conditions.push(`status = $${params.length}`);
     }
 
-    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const where =
+      conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
     const [itemsRes, countRes] = await Promise.all([
       this.db.query<SupplierRecord>(
         `SELECT * FROM suppliers ${where} ORDER BY created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
@@ -67,17 +68,70 @@ export class SuppliersService {
 
   async findOne(id: string): Promise<SupplierRecord> {
     const res = await this.db.query<SupplierRecord>(
-      'SELECT * FROM suppliers WHERE id = $1 LIMIT 1',
+      "SELECT * FROM suppliers WHERE id = $1 LIMIT 1",
       [id],
     );
-    if (res.rowCount === 0) throw new NotFoundException('Supplier not found');
+    if (res.rowCount === 0) throw new NotFoundException("Supplier not found");
     return res.rows[0];
   }
 
-  async create(dto: CreateSupplierDto, actor: AuthenticatedUser, ipAddress?: string) {
+  async getPortalProfile(userId: string): Promise<SupplierRecord> {
+    const result = await this.db.query<SupplierRecord>(
+      `SELECT s.id, s.supplier_code, s.company_name, s.contact_person, s.email,
+              s.phone, s.address, s.city, s.state, s.country, s.product_categories,
+              s.manufacturing_capacity, s.moq, s.payment_terms, s.lead_time_days, s.status
+       FROM users u
+       JOIN suppliers s ON s.id = u.supplier_id
+       WHERE u.id = $1
+       LIMIT 1`,
+      [userId],
+    );
+    if (!result.rowCount)
+      throw new NotFoundException("Supplier profile not found");
+    return result.rows[0];
+  }
+
+  async listPortalProducts(
+    userId: string,
+    page = 1,
+    limit = 20,
+  ): Promise<SupplierPage> {
+    const offset = (page - 1) * limit;
+    const relation = `FROM products p
+      JOIN users u ON u.supplier_id = p.supplier_id
+      LEFT JOIN categories c ON c.id = p.category_id
+      WHERE u.id = $1`;
+    const [itemsResult, countResult] = await Promise.all([
+      this.db.query<SupplierRecord>(
+        `SELECT p.id, p.vps_sku, p.slug, p.name, c.name AS category_name,
+                p.short_description, p.material, p.finish, p.colour,
+                p.length, p.width, p.height, p.dimension_unit, p.weight,
+                p.moq, p.status, p.created_at, p.updated_at
+         ${relation}
+         ORDER BY p.updated_at DESC, p.id DESC
+         LIMIT $2 OFFSET $3`,
+        [userId, limit, offset],
+      ),
+      this.db.query<{ total: string }>(`SELECT COUNT(*) AS total ${relation}`, [
+        userId,
+      ]),
+    ]);
+    return {
+      items: itemsResult.rows,
+      total: Number(countResult.rows[0].total),
+      page,
+      limit,
+    };
+  }
+
+  async create(
+    dto: CreateSupplierDto,
+    actor: AuthenticatedUser,
+    ipAddress?: string,
+  ) {
     const res = await this.db.transaction(async (client) => {
-      const seq = await this.db.nextDocumentSequence(client, 'SUP');
-      const supplierCode = `SUP-${String(seq).padStart(4, '0')}`;
+      const seq = await this.db.nextDocumentSequence(client, "SUP");
+      const supplierCode = `SUP-${String(seq).padStart(4, "0")}`;
 
       return client.query(
         `INSERT INTO suppliers (
@@ -96,13 +150,13 @@ export class SuppliersService {
           dto.address ?? null,
           dto.city ?? null,
           dto.state ?? null,
-          dto.country ?? 'India',
+          dto.country ?? "India",
           dto.productCategories ?? [],
           dto.manufacturingCapacity ?? null,
           dto.moq ?? null,
           dto.paymentTerms ?? null,
           dto.leadTimeDays ?? null,
-          dto.status ?? 'Active',
+          dto.status ?? "Active",
           dto.internalRemarks ?? null,
           dto.ipDeclarationUrl ?? null,
         ],
@@ -113,8 +167,8 @@ export class SuppliersService {
     await this.audit.log({
       actorUserId: actor.id,
       actorRole: actor.role,
-      action: 'SUPPLIER_CREATED',
-      entityType: 'supplier',
+      action: "SUPPLIER_CREATED",
+      entityType: "supplier",
       entityId: res.rows[0].id,
       metadata: { supplierCode, companyName: dto.companyName },
       ipAddress,
@@ -130,53 +184,67 @@ export class SuppliersService {
     ipAddress?: string,
   ): Promise<SupplierRecord> {
     await this.findOne(id);
-    const res = await this.db.query<SupplierRecord>(
-      `UPDATE suppliers
-       SET company_name = COALESCE($1, company_name),
-           contact_person = COALESCE($2, contact_person),
-           email = COALESCE($3, email),
-           phone = COALESCE($4, phone),
-           address = COALESCE($5, address),
-           city = COALESCE($6, city),
-           state = COALESCE($7, state),
-           country = COALESCE($8, country),
-           product_categories = COALESCE($9, product_categories),
-           manufacturing_capacity = COALESCE($10, manufacturing_capacity),
-           moq = COALESCE($11, moq),
-           payment_terms = COALESCE($12, payment_terms),
-           lead_time_days = COALESCE($13, lead_time_days),
-           status = COALESCE($14, status),
-           internal_remarks = COALESCE($15, internal_remarks),
-           ip_declaration_url = COALESCE($16, ip_declaration_url),
-           updated_at = NOW()
-       WHERE id = $17
-       RETURNING *`,
-      [
-        dto.companyName ?? null,
-        dto.contactPerson ?? null,
-        dto.email ?? null,
-        dto.phone ?? null,
-        dto.address ?? null,
-        dto.city ?? null,
-        dto.state ?? null,
-        dto.country ?? null,
-        dto.productCategories ?? null,
-        dto.manufacturingCapacity ?? null,
-        dto.moq ?? null,
-        dto.paymentTerms ?? null,
-        dto.leadTimeDays ?? null,
-        dto.status ?? null,
-        dto.internalRemarks ?? null,
-        dto.ipDeclarationUrl ?? null,
-        id,
-      ],
-    );
+    const res = await this.db.transaction(async (client) => {
+      const updated = await client.query<SupplierRecord>(
+        `UPDATE suppliers
+         SET company_name = COALESCE($1, company_name),
+             contact_person = COALESCE($2, contact_person),
+             email = COALESCE($3, email),
+             phone = COALESCE($4, phone),
+             address = COALESCE($5, address),
+             city = COALESCE($6, city),
+             state = COALESCE($7, state),
+             country = COALESCE($8, country),
+             product_categories = COALESCE($9, product_categories),
+             manufacturing_capacity = COALESCE($10, manufacturing_capacity),
+             moq = COALESCE($11, moq),
+             payment_terms = COALESCE($12, payment_terms),
+             lead_time_days = COALESCE($13, lead_time_days),
+             status = COALESCE($14, status),
+             internal_remarks = COALESCE($15, internal_remarks),
+             ip_declaration_url = COALESCE($16, ip_declaration_url),
+             updated_at = NOW()
+         WHERE id = $17
+         RETURNING *`,
+        [
+          dto.companyName ?? null,
+          dto.contactPerson ?? null,
+          dto.email ?? null,
+          dto.phone ?? null,
+          dto.address ?? null,
+          dto.city ?? null,
+          dto.state ?? null,
+          dto.country ?? null,
+          dto.productCategories ?? null,
+          dto.manufacturingCapacity ?? null,
+          dto.moq ?? null,
+          dto.paymentTerms ?? null,
+          dto.leadTimeDays ?? null,
+          dto.status ?? null,
+          dto.internalRemarks ?? null,
+          dto.ipDeclarationUrl ?? null,
+          id,
+        ],
+      );
+
+      if (dto.status && dto.status !== "Active") {
+        await client.query(
+          `UPDATE user_sessions
+           SET revoked_at = NOW()
+           WHERE revoked_at IS NULL
+             AND user_id IN (SELECT id FROM users WHERE supplier_id = $1)`,
+          [id],
+        );
+      }
+
+      return updated;
+    });
 
     await this.audit.log({
       actorUserId: actor.id,
       actorRole: actor.role,
-      action: 'SUPPLIER_UPDATED',
-      entityType: 'supplier',
+      action: "SUPPLIER_UPDATED",
+      entityType: "supplier",
       entityId: id,
       ipAddress,
     });
@@ -202,16 +270,18 @@ export class SuppliersService {
     actor: AuthenticatedUser,
     ipAddress?: string,
   ) {
-    const prodRes = await this.db.query('SELECT id FROM products WHERE id = $1 LIMIT 1', [
-      productId,
-    ]);
-    if (prodRes.rowCount === 0) throw new NotFoundException('Product not found');
+    const prodRes = await this.db.query(
+      "SELECT id FROM products WHERE id = $1 LIMIT 1",
+      [productId],
+    );
+    if (prodRes.rowCount === 0)
+      throw new NotFoundException("Product not found");
     await this.findOne(dto.supplierId);
 
     const created = await this.db.transaction(async (client) => {
       if (dto.isPreferred) {
         await client.query(
-          'UPDATE supplier_quotations SET is_preferred = false WHERE product_id = $1',
+          "UPDATE supplier_quotations SET is_preferred = false WHERE product_id = $1",
           [productId],
         );
       }
@@ -228,7 +298,7 @@ export class SuppliersService {
           dto.supplierId,
           dto.sourcePrice,
           dto.negotiatedPrice ?? null,
-          dto.currency ?? 'USD',
+          dto.currency ?? "USD",
           dto.moq ?? null,
           dto.leadTimeDays ?? null,
           dto.documentUrl ?? null,
@@ -250,7 +320,7 @@ export class SuppliersService {
             dto.supplierId,
             dto.negotiatedPrice ?? null,
             dto.sourcePrice,
-            dto.currency ?? 'USD',
+            dto.currency ?? "USD",
             productId,
           ],
         );
@@ -262,10 +332,14 @@ export class SuppliersService {
     await this.audit.log({
       actorUserId: actor.id,
       actorRole: actor.role,
-      action: 'SUPPLIER_QUOTE_ADDED',
-      entityType: 'supplier_quotation',
+      action: "SUPPLIER_QUOTE_ADDED",
+      entityType: "supplier_quotation",
       entityId: created.id,
-      metadata: { productId, supplierId: dto.supplierId, isPreferred: dto.isPreferred ?? false },
+      metadata: {
+        productId,
+        supplierId: dto.supplierId,
+        isPreferred: dto.isPreferred ?? false,
+      },
       ipAddress,
     });
 
@@ -280,37 +354,47 @@ export class SuppliersService {
       source_price: number;
       negotiated_price: number | null;
       currency: string;
-    }>('SELECT * FROM supplier_quotations WHERE id = $1 LIMIT 1', [quoteId]);
+    }>("SELECT * FROM supplier_quotations WHERE id = $1 LIMIT 1", [quoteId]);
 
-    if (existing.rowCount === 0) throw new NotFoundException('Supplier quotation not found');
+    if (existing.rowCount === 0)
+      throw new NotFoundException("Supplier quotation not found");
     const q = existing.rows[0];
 
     await this.db.transaction(async (client) => {
       await client.query(
-        'UPDATE supplier_quotations SET is_preferred = false WHERE product_id = $1',
+        "UPDATE supplier_quotations SET is_preferred = false WHERE product_id = $1",
         [q.product_id],
       );
       await client.query(
-        'UPDATE supplier_quotations SET is_preferred = true, updated_at = NOW() WHERE id = $1',
+        "UPDATE supplier_quotations SET is_preferred = true, updated_at = NOW() WHERE id = $1",
         [quoteId],
       );
       await client.query(
         `UPDATE products
          SET supplier_id = $1, source_cost = $2, source_currency = $3, updated_at = NOW()
          WHERE id = $4`,
-        [q.supplier_id, q.negotiated_price ?? q.source_price, q.currency, q.product_id],
+        [
+          q.supplier_id,
+          q.negotiated_price ?? q.source_price,
+          q.currency,
+          q.product_id,
+        ],
       );
     });
 
     await this.audit.log({
       actorUserId: actor.id,
       actorRole: actor.role,
-      action: 'SUPPLIER_QUOTE_PREFERRED',
-      entityType: 'supplier_quotation',
+      action: "SUPPLIER_QUOTE_PREFERRED",
+      entityType: "supplier_quotation",
       entityId: quoteId,
       metadata: { productId: q.product_id, supplierId: q.supplier_id },
     });
 
-    return { message: 'Preferred supplier updated', quoteId, productId: q.product_id };
+    return {
+      message: "Preferred supplier updated",
+      quoteId,
+      productId: q.product_id,
+    };
   }
 }

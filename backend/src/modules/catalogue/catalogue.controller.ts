@@ -31,7 +31,7 @@ import {
 } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
-import { getMaxUploadBytes } from '../../core/storage/storage.service';
+import { getMaxUploadBytes, StorageService } from '../../core/storage/storage.service';
 import { CatalogueService } from './catalogue.service';
 import {
   AddProductImageDto,
@@ -48,7 +48,10 @@ import {
 @ApiTags('Catalogue')
 @Controller('catalogue')
 export class CatalogueController {
-  constructor(private readonly catalogueService: CatalogueService) {}
+  constructor(
+    private readonly catalogueService: CatalogueService,
+    private readonly storage: StorageService,
+  ) {}
 
   // ---------- Public Catalogue Routes ----------
 
@@ -85,6 +88,7 @@ export class CatalogueController {
     @Res() res: Response,
   ) {
     const { filename, buffer } = await this.catalogueService.generatePublicSpecPdf(id);
+    await this.storage.storeGeneratedFile(buffer, filename, 'application/pdf', 'products');
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.send(buffer);
@@ -151,8 +155,15 @@ export class CatalogueController {
   @Get('admin/products/export-csv')
   @Header('Content-Type', 'text/csv')
   @Header('Content-Disposition', 'attachment; filename="vps-products.csv"')
-  exportCsv() {
-    return this.catalogueService.exportCsv();
+  async exportCsv(): Promise<string> {
+    const csv = await this.catalogueService.exportCsv();
+    await this.storage.storeGeneratedFile(
+      Buffer.from(csv, 'utf8'),
+      'vps-products.csv',
+      'text/csv',
+      'general',
+    );
+    return csv;
   }
 
   @ApiBearerAuth()

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, jest } from '@jest/globals';
+import { afterAll, beforeAll, describe, expect, it, jest } from "@jest/globals";
 import { INestApplication, ValidationPipe } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { JwtModule, JwtService } from "@nestjs/jwt";
@@ -33,6 +33,8 @@ describe("Backend HTTP E2E", () => {
       email: string;
       full_name: string;
       company_id: string | null;
+      supplier_id: string | null;
+      supplier_status: string | null;
       is_active: boolean;
       is_approved: boolean;
       role_code: RoleCode;
@@ -47,11 +49,24 @@ describe("Backend HTTP E2E", () => {
       email: `${role}@example.com`,
       full_name: role,
       company_id: role === RoleCode.BUYER ? "company-1" : null,
+      supplier_id: role === RoleCode.SUPPLIER ? "supplier-1" : null,
+      supplier_status: role === RoleCode.SUPPLIER ? "Active" : null,
       is_active: true,
       is_approved: true,
       role_code: role,
     });
   }
+  usersById.set("user-buyer-other", {
+    id: "user-buyer-other",
+    email: "buyer-other@example.com",
+    full_name: "Other Buyer",
+    company_id: "company-2",
+    supplier_id: null,
+    supplier_status: null,
+    is_active: true,
+    is_approved: true,
+    role_code: RoleCode.BUYER,
+  });
   const contact = {
     id: "00000000-0000-4000-8000-000000000001",
     status: "New",
@@ -60,20 +75,52 @@ describe("Backend HTTP E2E", () => {
   const storage = {
     uploadFile: jest.fn(async () => ({ key: "products/sample.png" })),
   };
-  const buyers = {
-    getMyProfile: jest.fn(async () => ({ company_name: "Buyer Company" })),
-  };
   const suppliers = {
     list: jest.fn(async () => ({ items: [], total: 0, page: 1, limit: 20 })),
+    getPortalProfile: jest.fn(async () => ({ supplier_code: "SUP-0001" })),
+    listPortalProducts: jest.fn(async () => ({
+      items: [],
+      total: 0,
+      page: 1,
+      limit: 20,
+    })),
   };
   const operations = {
-    listInspections: jest.fn(async () => ({ items: [], total: 0, page: 1, limit: 20 })),
+    listInspections: jest.fn(async () => ({
+      items: [],
+      total: 0,
+      page: 1,
+      limit: 20,
+    })),
   };
   const database = {
     query: jest.fn(async (sql: string, params: unknown[] = []) => {
       if (sql.includes("FROM users u")) {
         const user = usersById.get(String(params[0]));
         return { rowCount: user ? 1 : 0, rows: user ? [user] : [] };
+      }
+      if (sql.includes("FROM companies") && sql.includes("WHERE id = $1")) {
+        const companyId = String(params[0]);
+        return {
+          rowCount: 1,
+          rows: [
+            {
+              id: companyId,
+              company_name:
+                companyId === "company-1"
+                  ? "Buyer Company"
+                  : "Other Buyer Company",
+              business_type: null,
+              country: "US",
+              website: null,
+              address: null,
+              product_interest: null,
+              is_active: true,
+              created_at: new Date("2026-01-01T00:00:00.000Z"),
+              updated_at: new Date("2026-01-01T00:00:00.000Z"),
+            },
+          ],
+        };
       }
       if (sql.includes("UPDATE contact_enquiries")) {
         return { rowCount: 1, rows: [{ id: contact.id, status: params[0] }] };
@@ -104,6 +151,7 @@ describe("Backend HTTP E2E", () => {
   let app: INestApplication | undefined;
   let adminToken = "";
   let buyerToken = "";
+  let otherBuyerToken = "";
   const roleTokens = new Map<RoleCode, string>();
 
   beforeAll(async () => {
@@ -122,7 +170,7 @@ describe("Backend HTTP E2E", () => {
         SystemSettingsController,
       ],
       providers: [
-        { provide: BuyersService, useValue: buyers },
+        BuyersService,
         CmsService,
         { provide: OperationsService, useValue: operations },
         SystemSettingsService,
@@ -162,6 +210,7 @@ describe("Backend HTTP E2E", () => {
     }
     adminToken = roleTokens.get(RoleCode.ADMIN) ?? "";
     buyerToken = roleTokens.get(RoleCode.BUYER) ?? "";
+    otherBuyerToken = await jwt.signAsync({ sub: "user-buyer-other" });
   });
 
   afterAll(async () => {
@@ -289,6 +338,14 @@ describe("Backend HTTP E2E", () => {
         ],
       },
       {
+        path: "/api/v1/suppliers/me/profile",
+        allowed: [RoleCode.SUPPLIER],
+      },
+      {
+        path: "/api/v1/suppliers/me/products?page=1&limit=10",
+        allowed: [RoleCode.SUPPLIER],
+      },
+      {
         path: "/api/v1/operations/inspections",
         allowed: [
           RoleCode.SUPER_ADMIN,
@@ -313,6 +370,37 @@ describe("Backend HTTP E2E", () => {
         expect(response.status).toBe(route.allowed.includes(role) ? 200 : 403);
       }
     }
+  });
+
+  it("scopes buyer self-service profiles to the authenticated buyer company", async () => {
+    const ownProfile = await fetch(`${baseUrl}/api/v1/buyers/me/profile`, {
+      headers: { authorization: `Bearer ${buyerToken}` },
+    });
+    expect(ownProfile.status).toBe(200);
+    await expect(ownProfile.json()).resolves.toMatchObject({
+      id: "company-1",
+      company_name: "Buyer Company",
+    });
+
+    const otherProfile = await fetch(`${baseUrl}/api/v1/buyers/me/profile`, {
+      headers: { authorization: `Bearer ${otherBuyerToken}` },
+    });
+    expect(otherProfile.status).toBe(200);
+    await expect(otherProfile.json()).resolves.toMatchObject({
+      id: "company-2",
+      company_name: "Other Buyer Company",
+    });
+
+    const companyQueries = database.query.mock.calls.filter(
+      ([sql]) => typeof sql === "string" && sql.includes("FROM companies"),
+    );
+    expect(companyQueries.map(([, params]) => params)).toEqual([
+      ["company-1"],
+      ["company-2"],
+    ]);
+    expect(
+      companyQueries.every(([sql]) => !String(sql).includes("internal_notes")),
+    ).toBe(true);
   });
 
   it("exposes system settings only to authorized internal users", async () => {

@@ -1,23 +1,23 @@
 import { Injectable } from '@nestjs/common';
+import { CloudinaryService } from '../../core/cloudinary/cloudinary.service';
 import { DatabaseService } from '../../core/database/database.service';
-import { SupabaseService } from '../../core/supabase/supabase.service';
 
 export interface HealthStatus {
   status: 'ok' | 'degraded';
   service: string;
   database: 'connected' | 'disconnected';
-  supabase: 'configured' | 'not_configured';
+  cloudinary: 'configured' | 'not_configured';
   timestamp: string;
 }
 
 /**
- * Verifies API liveness, PostgreSQL connectivity, and Supabase configuration.
+ * Verifies API liveness, PostgreSQL connectivity, and Cloudinary configuration.
  */
 @Injectable()
 export class HealthService {
   constructor(
     private readonly db: DatabaseService,
-    private readonly supabase: SupabaseService,
+    private readonly cloudinary: CloudinaryService,
   ) {}
 
   async check(): Promise<HealthStatus> {
@@ -27,7 +27,7 @@ export class HealthService {
       status: dbOk ? 'ok' : 'degraded',
       service: 'vps-backend',
       database: dbOk ? 'connected' : 'disconnected',
-      supabase: this.supabase.isConfigured() ? 'configured' : 'not_configured',
+      cloudinary: this.cloudinary.isConfigured() ? 'configured' : 'not_configured',
       timestamp: new Date().toISOString(),
     };
   }

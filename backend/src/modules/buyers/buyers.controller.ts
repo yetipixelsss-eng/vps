@@ -20,6 +20,7 @@ import {
 } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
+import { StorageService } from '../../core/storage/storage.service';
 import { BuyersService } from './buyers.service';
 import type {
   BuyerCrmPage,
@@ -34,7 +35,10 @@ import { UpdateBuyerCrmDto, UpdateMyBuyerProfileDto } from './dto/buyers.dto';
 @ApiBearerAuth()
 @Controller('buyers')
 export class BuyersController {
-  constructor(private readonly buyersService: BuyersService) {}
+  constructor(
+    private readonly buyersService: BuyersService,
+    private readonly storage: StorageService,
+  ) {}
 
   // ---------- Buyer Self-Service Routes ----------
 
@@ -98,8 +102,15 @@ export class BuyersController {
   @Header('Content-Type', 'text/csv')
   @Header('Content-Disposition', 'attachment; filename="vps-buyers.csv"')
   @ApiOperation({ summary: 'Export buyer database as CSV (CRM)' })
-  exportCsv() {
-    return this.buyersService.exportBuyersCsv();
+  async exportCsv(): Promise<string> {
+    const csv = await this.buyersService.exportBuyersCsv();
+    await this.storage.storeGeneratedFile(
+      Buffer.from(csv, 'utf8'),
+      'vps-buyers.csv',
+      'text/csv',
+      'general',
+    );
+    return csv;
   }
 
   @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN, RoleCode.SALES_MANAGER)
@@ -108,8 +119,23 @@ export class BuyersController {
   listBuyers(
     @Query() pagination: PaginationQueryDto,
     @Query('search') search?: string,
+    @Query('country') country?: string,
+    @Query('activeOnly') activeOnly?: string,
   ): Promise<BuyerCrmPage> {
-    return this.buyersService.listBuyersCrm(search, pagination.page, pagination.limit);
+    return this.buyersService.listBuyersCrm(
+      search,
+      country,
+      activeOnly === 'true',
+      pagination.page,
+      pagination.limit,
+    );
+  }
+
+  @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN, RoleCode.SALES_MANAGER)
+  @Get('countries')
+  @ApiOperation({ summary: 'List countries used by active buyer companies' })
+  listBuyerCountries(): Promise<string[]> {
+    return this.buyersService.listBuyerCountries();
   }
 
   @Roles(RoleCode.SUPER_ADMIN, RoleCode.ADMIN, RoleCode.SALES_MANAGER)

@@ -1,6 +1,6 @@
 const path = require('node:path');
 const { Pool } = require('pg');
-const { createClient } = require('@supabase/supabase-js');
+const cloudinary = require('cloudinary').v2;
 const { loadEnvFile } = require('./load-env');
 
 loadEnvFile(path.resolve(__dirname, '../.env'));
@@ -106,27 +106,33 @@ async function main() {
     await pool.end();
   }
 
-  console.log('\n--- Checking Supabase Client ---');
-  const url = (process.env.SUPABASE_URL || '').trim();
-  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || '').trim();
-  if (!url || !key) {
-    console.log('Supabase client skipped: SUPABASE_URL or key is empty in .env');
+  console.log('\n--- Checking Cloudinary ---');
+  const cloudName = (process.env.CLOUDINARY_CLOUD_NAME || '').trim();
+  const apiKey = (process.env.CLOUDINARY_API_KEY || '').trim();
+  const apiSecret = (process.env.CLOUDINARY_API_SECRET || '').trim();
+  const configuredValues = [cloudName, apiKey, apiSecret].filter(Boolean).length;
+  if (configuredValues === 0) {
+    console.log('Cloudinary check skipped: credentials are empty in .env');
     return;
   }
-
-  const supabase = createClient(url, key, {
-    db: { schema },
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-  const { data: buckets, error } = await supabase.storage.listBuckets();
-  if (error) {
-    console.error('Supabase Storage check error:', error.message);
-    process.exitCode = 1;
-  } else {
-    console.log(
-      'Supabase Storage connected! Buckets:',
-      (buckets || []).map((b) => b.name),
+  if (configuredValues !== 3) {
+    throw new Error(
+      'Configure CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, and CLOUDINARY_API_SECRET together.',
     );
+  }
+
+  cloudinary.config({
+    cloud_name: cloudName,
+    api_key: apiKey,
+    api_secret: apiSecret,
+    secure: true,
+  });
+  try {
+    const result = await cloudinary.api.ping();
+    console.log(`Cloudinary connected: ${result.status || 'ok'}`);
+  } catch {
+    console.error('Cloudinary check failed. Verify the Cloudinary credentials in .env.');
+    process.exitCode = 1;
   }
 }
 

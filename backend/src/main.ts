@@ -10,6 +10,7 @@ import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');
   const app = await NestFactory.create(AppModule);
+  app.enableShutdownHooks();
   const config = app.get(ConfigService);
 
   const port = config.get<number>('PORT', 4000);
@@ -38,7 +39,7 @@ async function bootstrap(): Promise<void> {
     const swaggerConfig = new DocumentBuilder()
       .setTitle('Variant Products Sourcing (VPS) API')
       .setDescription(
-        'Unified B2B Sourcing, Catalogue, RFQ, Quotation, CRM & Order API (NestJS + Supabase/PostgreSQL)',
+        'Unified B2B Sourcing, Catalogue, RFQ, Quotation, CRM & Order API (NestJS + PostgreSQL + Cloudinary)',
       )
       .setVersion('1.0')
       .addBearerAuth()

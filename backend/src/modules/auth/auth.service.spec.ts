@@ -28,7 +28,7 @@ describe('AuthService', () => {
       new JwtService({}),
       new ConfigService({
         MAX_LOGIN_ATTEMPTS: 5,
-        LOCKOUT_MINUTES: 15,
+        LOCKOUT_MINUTES: 5,
         JWT_ACCESS_SECRET: 'test-jwt-access-secret-minimum-32-chars',
         TOTP_ENCRYPTION_KEY: 'test-totp-encryption-key-minimum-32-chars',
       }),
@@ -239,6 +239,42 @@ describe('AuthService', () => {
     ).rejects.toThrow(ForbiddenException);
   });
 
+  it('allows an active supplier account linked to a supplier record to log in', async () => {
+    const hash = await bcrypt.hash('SupplierPass1', 4);
+    dbMock.query.mockResolvedValue({
+      rowCount: 1,
+      rows: [],
+    });
+    dbMock.query.mockResolvedValueOnce({
+      rowCount: 1,
+      rows: [{
+        id: 'supplier-user',
+        email: 'supplier@test.com',
+        full_name: 'Supplier User',
+        role_code: RoleCode.SUPPLIER,
+        company_id: null,
+        supplier_id: 'supplier-1',
+        supplier_status: 'Active',
+        password_hash: hash,
+        email_verified: true,
+        is_active: true,
+        is_approved: true,
+        failed_login_attempts: 0,
+        locked_until: null,
+        two_factor_enabled: false,
+      }],
+    });
+
+    const result = await service.login({
+      email: 'supplier@test.com',
+      password: 'SupplierPass1',
+    });
+
+    expect(result.accessToken).toBeDefined();
+    expect(result.user.role).toBe(RoleCode.SUPPLIER);
+    expect(dbMock.query.mock.calls[0][0]).toContain('s.status AS supplier_status');
+  });
+
   it('stages encrypted pending 2FA secret without overwriting active secret until enabled', async () => {
     let storedPending = '';
     let storedActive = '';
@@ -386,7 +422,7 @@ describe('AuthService', () => {
 
     expect(dbMock.query).toHaveBeenLastCalledWith(
       expect.stringContaining('SET failed_login_attempts = $1'),
-      [1, false, '15', 'u-admin'],
+      [1, false, '5', 'u-admin'],
     );
     expect(auditMock.log).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -427,12 +463,53 @@ describe('AuthService', () => {
 
     expect(dbMock.query).toHaveBeenLastCalledWith(
       expect.stringContaining('SET failed_login_attempts = $1'),
-      [5, true, '15', 'u-admin'],
+      [5, true, '5', 'u-admin'],
     );
     expect(auditMock.log).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'AUTH_LOCKED',
         metadata: { reason: 'invalid_totp', failedAttempts: 5 },
+      }),
+    );
+  });
+
+  it('starts a new five-attempt batch after a previous lock expires', async () => {
+    const hash = await bcrypt.hash('AdminPass1', 4);
+    dbMock.query
+      .mockResolvedValueOnce({
+        rowCount: 1,
+        rows: [
+          {
+            id: 'u-admin',
+            email: 'admin@vps-sourcing.com',
+            role_code: RoleCode.ADMIN,
+            password_hash: hash,
+            email_verified: true,
+            is_active: true,
+            is_approved: true,
+            failed_login_attempts: 5,
+            locked_until: new Date(Date.now() - 60_000),
+            two_factor_enabled: false,
+          },
+        ],
+      })
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] });
+
+    await expect(
+      service.login({
+        email: 'admin@vps-sourcing.com',
+        password: 'WrongPass1',
+      }),
+    ).rejects.toThrow(UnauthorizedException);
+
+    expect(dbMock.query).toHaveBeenLastCalledWith(
+      expect.stringContaining('SET failed_login_attempts = $1'),
+      [1, false, '5', 'u-admin'],
+    );
+    expect(auditMock.log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'AUTH_LOGIN_FAILED',
+        metadata: { reason: 'invalid_password', failedAttempts: 1 },
       }),
     );
   });

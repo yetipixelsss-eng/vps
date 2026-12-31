@@ -23,6 +23,8 @@ import {
 } from './dto/auth.dto';
 import { RegisterBuyerDto } from './dto/register-buyer.dto';
 
+const authenticatedRoles = Object.values(RoleCode);
+
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
@@ -89,6 +91,7 @@ export class AuthController {
   }
 
   @ApiBearerAuth()
+  @Roles(...authenticatedRoles)
   @Get('me')
   @ApiOperation({ summary: 'Get authenticated user profile and company info' })
   getProfile(
@@ -98,6 +101,7 @@ export class AuthController {
   }
 
   @ApiBearerAuth()
+  @Roles(...authenticatedRoles)
   @Get('sessions')
   @ApiOperation({ summary: 'List active sessions for the authenticated user' })
   getSessions(
@@ -108,6 +112,7 @@ export class AuthController {
   }
 
   @ApiBearerAuth()
+  @Roles(...authenticatedRoles)
   @Post('logout-all')
   @ApiOperation({ summary: 'Revoke all refresh-token sessions for the authenticated user' })
   logoutAll(@CurrentUser() user: AuthenticatedUser, @Req() req: Request) {

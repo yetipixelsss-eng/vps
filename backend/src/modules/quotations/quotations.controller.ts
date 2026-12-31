@@ -18,6 +18,7 @@ import {
 } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
+import { StorageService } from '../../core/storage/storage.service';
 import {
   CreateQuotationDto,
   RespondQuotationDto,
@@ -34,7 +35,10 @@ import type {
 @ApiBearerAuth()
 @Controller('quotations')
 export class QuotationsController {
-  constructor(private readonly quotationsService: QuotationsService) {}
+  constructor(
+    private readonly quotationsService: QuotationsService,
+    private readonly storage: StorageService,
+  ) {}
 
   // ---------- Buyer Portal Endpoints ----------
 
@@ -88,6 +92,7 @@ export class QuotationsController {
     @Res() res: Response,
   ) {
     const { filename, buffer } = await this.quotationsService.generatePdf(id, caller);
+    await this.storage.storeGeneratedFile(buffer, filename, 'application/pdf', 'quotations');
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.send(buffer);
